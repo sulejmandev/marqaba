@@ -11,10 +11,9 @@ pub fn place(ui: &Island) {
             .nth(ui.get_monitor() as usize)
             .or_else(|| window.primary_monitor())
             .or_else(|| window.current_monitor());
-        let scale = monitor
-            .as_ref()
-            .map(|m| m.scale_factor())
-            .unwrap_or(window.scale_factor()) as f32;
+        // Use the same logical-to-physical conversion as the rendered content.
+        // The monitor's native DPI can differ from Slint's effective scale.
+        let scale = ui.window().scale_factor();
         let unit = ui.get_u() * scale;
         let progress = ui.get_progress();
         let collapsed = ui.get_compact_width() * scale;
