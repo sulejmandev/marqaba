@@ -5,7 +5,9 @@ slint::slint! {
     export { Island } from "ui/island.slint";
 }
 mod placement;
+mod settings;
 
+use settings::Settings;
 use slint::{
     ComponentHandle, Timer, TimerMode,
     winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
@@ -16,8 +18,19 @@ fn clock() -> slint::SharedString {
     chrono::Local::now().format("%H:%M").to_string().into()
 }
 
+fn configure(ui: &Island, settings: &Settings) {
+    ui.set_u(settings.size as f32 / 100.0);
+    ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
+    ui.set_arabic(settings.arabic);
+    ui.set_accent(settings.color());
+    ui.set_gap(settings.gap);
+    ui.set_position_index(settings.position);
+    ui.set_monitor(settings.monitor as i32);
+}
+
 fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     let ui = Island::new()?;
+    configure(&ui, &Settings::load());
     ui.set_clock(clock());
     let weak = ui.as_weak();
     ui.window().on_winit_window_event(move |_, event| {

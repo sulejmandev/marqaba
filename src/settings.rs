@@ -1,0 +1,55 @@
+use directories::ProjectDirs;
+use serde::{Deserialize, Serialize};
+use slint::Color;
+use std::{fs, io, path::PathBuf};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Settings {
+    pub size: i32,
+    pub transparency: i32,
+    pub gap: i32,
+    pub position: i32,
+    pub monitor: usize,
+    pub arabic: bool,
+    pub accent: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            size: 100,
+            transparency: 8,
+            gap: 12,
+            position: 1,
+            monitor: 0,
+            arabic: true,
+            accent: 0xff7428,
+        }
+    }
+}
+
+impl Settings {
+    fn path() -> io::Result<PathBuf> {
+        ProjectDirs::from("dev", "Marqaba", "Marqaba")
+            .map(|dirs| dirs.config_dir().join("settings.json"))
+            .ok_or_else(|| io::Error::other("Missing configuration directory"))
+    }
+
+    pub fn load() -> Self {
+        let mut value: Self = Self::path()
+            .and_then(fs::read)
+            .ok()
+            .and_then(|data| serde_json::from_slice(&data).ok())
+            .unwrap_or_default();
+        value.size = value.size.clamp(80, 125);
+        value.transparency = value.transparency.clamp(0, 60);
+        value.position = value.position.clamp(0, 2);
+        value.gap = value.gap.clamp(0, 72);
+        value
+    }
+
+    pub fn color(&self) -> Color {
+        Color::from_argb_encoded(0xff000000 | self.accent)
+    }
+}
