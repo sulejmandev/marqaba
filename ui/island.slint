@@ -88,6 +88,8 @@ export component Island inherits Window {
     in property <int> monitor;
     in property <bool> arabic: true;
     in property <bool> expanded;
+    in property <bool> hovering-file;
+    in property <string> filename;
     in property <string> clock;
     in property <color> accent: #ff7428;
     in property <float> alpha: 0.96;
@@ -109,6 +111,8 @@ export component Island inherits Window {
         width: parent.width; height: parent.height;
         border-radius: 26*root.u;
         background: #111119.with-alpha(root.alpha);
+        border-color: root.accent;
+        border-width: root.hovering-file ? 2px : 0px;
         clip: true;
         bar := IslandBar {
             y: 0; width: parent.width; u: root.u;
@@ -121,11 +125,30 @@ export component Island inherits Window {
             clicked => { root.toggle(); }
         }
         if root.progress > 0.1: Rectangle {
-            y: 55*root.u; x: 16*root.u; width: parent.width - 32*root.u; height: 55*root.u;
+            y: 55*root.u; x: 16*root.u; width: parent.width - 32*root.u; height: 121*root.u;
             opacity: root.progress;
             background: transparent;
+            Rectangle {
+                width: parent.width; height: 65*root.u; y: 0;
+                border-radius: 14*root.u;
+                background: root.hovering-file ? root.accent.with-alpha(0.18) : #ffffff0e;
+                border-color: root.hovering-file ? root.accent : #ffffff18;
+                border-width: 1px;
+                Text {
+                    y: 9*root.u; height: 21*root.u; width: parent.width;
+                    horizontal-alignment: center; color: #fafafa; font-size: 15*root.u; font-weight: 600;
+                    text: root.hovering-file ? (root.arabic ? "أفلت الملف هنا" : "Release to preview")
+                        : root.filename != "" ? (root.arabic ? "معاينة الملف" : "File preview")
+                        : (root.arabic ? "اسحب ملفًا إلى الجزيرة" : "Drop a file on the island");
+                }
+                Text {
+                    text: root.filename != "" ? root.filename : (root.arabic ? "لعرض اسمه فقط" : "Preview its name only");
+                    x: 16*root.u; y: 32*root.u; width: parent.width - 32*root.u; height: 22*root.u;
+                    color: #bcbdcc; font-size: 13*root.u; horizontal-alignment: center; overflow: elide;
+                }
+            }
             Action {
-                y: 7*root.u; width: 101*root.u; height: 36*root.u;
+                y: 77*root.u; width: 101*root.u; height: 36*root.u;
                 label: root.arabic ? "خروج" : "Quit"; font: 14*root.u;
                 activate => {root.exit-app();}
             }

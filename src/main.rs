@@ -72,6 +72,17 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
             return EventResult::Propagate;
         };
         match event {
+            WindowEvent::DroppedFile(path) => {
+                ui.set_hovering_file(false);
+                if let Some(name) = path.file_name() {
+                    ui.set_filename(name.to_string_lossy().as_ref().into());
+                }
+                if !ui.get_expanded() {
+                    ui.invoke_toggle();
+                }
+            }
+            WindowEvent::HoveredFile(_) => ui.set_hovering_file(true),
+            WindowEvent::HoveredFileCancelled => ui.set_hovering_file(false),
             WindowEvent::ScaleFactorChanged { .. } => {
                 let weak = ui.as_weak();
                 slint::Timer::single_shot(Duration::ZERO, move || {
