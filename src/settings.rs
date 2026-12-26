@@ -49,6 +49,14 @@ impl Settings {
         value
     }
 
+    pub fn save(&self) -> io::Result<()> {
+        let path = Self::path()?;
+        fs::create_dir_all(path.parent().unwrap())?;
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        fs::rename(tmp, path)
+    }
+
     pub fn color(&self) -> Color {
         Color::from_argb_encoded(0xff000000 | self.accent)
     }

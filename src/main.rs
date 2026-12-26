@@ -3,7 +3,9 @@
 slint::slint! {
     #[edition = "1.19"]
     export { Island } from "ui/island.slint";
+    export { Dashboard } from "ui/dashboard.slint";
 }
+mod dashboard;
 mod placement;
 mod settings;
 
@@ -13,6 +15,7 @@ use slint::{
     winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
 };
 use std::{
+    cell::RefCell,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -29,6 +32,15 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_gap(settings.gap);
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);
+}
+
+fn apply(ui: &Island, settings: Settings) {
+    configure(ui, &settings);
+    placement::place(ui);
+    if let Err(err) = settings.save() {
+        eprintln!("Saving settings: {err}");
+        ui.set_filename(err.to_string().into());
+    }
 }
 
 fn toggle(ui: &Island, animation: &Rc<Timer>) {
@@ -62,6 +74,18 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
 
     ui.on_toggle(move || toggle(&weak.unwrap(), &animation));
 
+    let panel = RefCell::new(dashboard::Panel::default());
+    let weak = ui.as_weak();
+    ui.on_settings(move || {
+        let ui = weak.unwrap();
+        if let Err(err) = panel.borrow_mut().open(&ui, &Settings::load()) {
+            ui.set_filename(err.to_string().into());
+            return;
+        }
+        if ui.get_expanded() {
+            ui.invoke_toggle();
+        }
+    });
     ui.on_exit_app(|| {
         let _ = slint::quit_event_loop();
     });
@@ -117,11 +141,15 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let panel = std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--dashboard"));
     let renderer = std::env::var("MARQABA_RENDERER").unwrap_or_else(|_| "software".into());
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name(renderer)
-        .with_winit_window_attributes_hook(|attrs| {
+        .with_winit_window_attributes_hook(move |attrs| {
+            if panel {
+                return attrs.with_resizable(false);
+            }
             #[cfg(windows)]
             let attrs = {
                 use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
@@ -133,5 +161,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .with_active(false)
         })
         .select()?;
-    run_island()
+    if panel {
+        dashboard::run()
+    } else {
+        run_island()
+    }
 }

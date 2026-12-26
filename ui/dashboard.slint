@@ -1,0 +1,341 @@
+import { IslandBar, MarqabaMark } from "island.slint";
+
+component ControlButton inherits Rectangle {
+    in property <string> label;
+    in property <color> ink: #e4e4e6;
+    in property <color> fill: #242528;
+    in property <string> glyph;
+    in property <bool> arabic;
+    in property <bool> outline: true;
+    callback activate;
+    height: 34px;
+    border-radius: 6px;
+    border-width: outline ? 1px : 0;
+    border-color: hit.has-hover ? #58595d : #393a3e;
+    background: hit.pressed ? fill.darker(13%) : hit.has-hover ? fill.brighter(10%) : fill;
+    Rectangle {
+        width: caption.preferred-width + (root.glyph == "" ? 0px : 24px);
+        background: transparent;
+        if root.glyph != "": Path {
+            x: root.arabic ? parent.width - self.width : 0;
+            y: (parent.height - self.height)/2;
+            width: 15px; height: 15px;
+            stroke-width: 1.4px; stroke: root.ink;
+            commands: root.glyph;
+        }
+        caption := Text {
+            x: root.arabic || root.glyph == "" ? 0 : 24px;
+            text: root.label; color: root.ink; font-size: 14px; font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+    }
+}
+
+component Caption inherits Text {
+    in property <bool> arabic;
+    color: #dadbdd;
+    font-size: 15px;
+    horizontal-alignment: arabic ? right : left;
+    vertical-alignment: center;
+}
+
+component SectionTitle inherits Caption {
+    font-size: 18px;
+    font-weight: 650;
+    color: #fafafa;
+    height: 28px;
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: #ffffff17;
+}
+
+component RangeSetting inherits Rectangle {
+    in property <bool> arabic;
+    in property <string> label;
+    in property <string> suffix;
+    in property <int> low;
+    in property <int> high;
+    in property <color> accent;
+    in-out property <int> value;
+    callback updated;
+
+    height: 52px;
+    background: transparent;
+    Caption {
+        x: 0; width: parent.width;
+        arabic: root.arabic; text: root.label;
+    }
+    Rectangle {
+        width: 237px; x: root.arabic ? 0 : parent.width - self.width;
+        background: transparent;
+        Rectangle {
+            width: 64px; height: 30px;
+            x: root.arabic ? 0 : parent.width - self.width;
+            border-radius: 5px;
+            background: #1d1e21; border-width: 1px; border-color: #343539;
+            Text {
+                text: root.value + root.suffix; color: #efeff0;
+                horizontal-alignment: center; font-size: 13px; vertical-alignment: center;
+            }
+        }
+        track := Rectangle {
+            width: 142px; height: 3px; border-radius: 2px;
+            x: root.arabic ? parent.width - self.width - 7px : 7px;
+            background: #46484c;
+            Rectangle {
+                width: parent.width * (root.value - root.low) / (root.high - root.low);
+                x: 0; background: root.accent; border-radius: 2px;
+                Rectangle {
+                    width: drag.has-hover ? 15px : 13px;
+                    height: self.width; x: parent.width - self.width/2;
+                    background: #f5f5f6; border-radius: self.width/2;
+                }
+            }
+        }
+        drag := TouchArea {
+            width: track.width + 14px; x: track.x - 7px;
+            mouse-cursor: pointer;
+            function adjust() {
+                root.value = round(root.low + clamp((self.mouse-x - 7px) / track.width, 0, 1) * (root.high - root.low));
+                root.updated();
+            }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down { self.adjust(); }
+            }
+            moved => { if self.pressed { self.adjust(); } }
+        }
+    }
+}
+
+component Alignment inherits Rectangle {
+    in property <bool> arabic;
+    in-out property <int> selected;
+    callback updated;
+
+    width: 237px; height: 35px; border-radius: 6px;
+    background: #101113; border-width: 1px; border-color: #353639;
+    for name[i] in [root.arabic ? "يسار" : "Left",root.arabic ? "وسط" : "Center",root.arabic ? "يمين" : "Right"]: Rectangle {
+        x: 3px + i*77px; width: 77px; height: 29px; border-radius: 4px;
+        background: i == root.selected ? #37383c : tap.has-hover ? #232428 : transparent;
+        Text {
+            horizontal-alignment: center; vertical-alignment: center;
+            text: name; font-size: 13px; font-weight: 600;
+            color: i == root.selected ? white : #b0b2b8;
+        }
+        tap := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {root.selected = i; root.updated();}
+        }
+    }
+}
+
+export component Dashboard inherits Window {
+    title: root.arabic ? "مرقبة — إعدادات الجزيرة" : "Marqaba — Island settings";
+    icon: @image-url("../assets/marqaba.png");
+    width: 852px; height: 548px;
+    background: #17181a;
+    in-out property <bool> arabic: true;
+    in-out property <int> size-pct: 100;
+    in-out property <int> transparency: 8;
+    in-out property <int> gap: 12;
+    in-out property <int> position-index: 1;
+    in-out property <color> accent: #ff7428;
+    in property <string> clock;
+    in property <int> monitor-count;
+    in property <int> monitor-number;
+    callback next-monitor;
+    callback updated;
+    callback restore;
+    callback finish;
+    in property <string> resolution;
+    private property <bool> light-preview;
+    private property <color> contrast: root.accent.red * 0.299 + root.accent.green * 0.587 + root.accent.blue * 0.114 > 135 ? #121315 : #ffffff;
+    private property <length> gutter: 32px;
+
+    Rectangle {
+        y: 0; height: 76px; background: #141517;
+        MarqabaMark {
+            x: root.arabic ? parent.width - self.width - root.gutter : root.gutter;
+            width: 34px; accent: root.accent;
+        }
+        brand := Caption {
+            x: root.arabic ? parent.width - self.width - root.gutter - 46px : root.gutter + 46px;
+            width: self.preferred-width;
+            text: root.arabic ? "مرقبة" : "Marqaba";
+            font-size: 20px; font-weight: 700; color: #fafafa;
+        }
+        split := Rectangle {
+            x: root.arabic ? brand.x - 20px : brand.x + brand.width + 20px;
+            width: 1px; height: 21px; background: #3c3d40;
+        }
+        Caption {
+            x: root.arabic ? split.x - self.width - 20px : split.x + 20px;
+            width: self.preferred-width;
+            text: root.arabic ? "إعدادات الجزيرة" : "Island settings";
+            color: #b8b9be; font-size: 16px; font-weight: 500;
+        }
+        ControlButton {
+            x: root.arabic ? root.gutter : parent.width - self.width - root.gutter;
+            width: 106px; label: root.arabic ? "English" : "العربية";
+            fill: #1c1d20; ink: #dadbdf;
+            glyph: "M1 9 A8 8 0 1 0 17 9 A8 8 0 1 0 1 9 M1 9 H17 M9 1 C4.5 5 4.5 13 9 17 C13.5 13 13.5 5 9 1";
+            activate => { root.arabic = !root.arabic; root.updated(); }
+        }
+        Divider { y: parent.height - 1px; }
+    }
+
+    fields := Rectangle {
+        x: root.arabic ? parent.width - self.width - root.gutter : root.gutter;
+        y: 98px; width: 392px; height: 360px;
+        background: transparent;
+        SectionTitle {
+            x: 0; width: parent.width; y: 0; arabic: root.arabic;
+            text: root.arabic ? "المظهر" : "Appearance";
+        }
+        RangeSetting {
+            y: 50px; arabic: root.arabic; label: root.arabic ? "حجم الجزيرة" : "Island size";
+            suffix: "%"; low: 80; high: 125; accent: root.accent;
+            value <=> root.size-pct; updated => {root.updated();}
+        }
+        RangeSetting {
+            y: 117px; arabic: root.arabic; label: root.arabic ? "الشفافية" : "Transparency";
+            suffix: "%"; low: 0; high: 60; accent: root.accent;
+            value <=> root.transparency; updated => {root.updated();}
+        }
+        Divider { y: 216px; }
+        SectionTitle {
+            x: 0; width: parent.width; y: 235px; arabic: root.arabic;
+            text: root.arabic ? "الموضع" : "Placement";
+        }
+        Rectangle {
+            y: 271px; height: 52px; background: transparent;
+            Caption {
+                x: 0; width: parent.width; arabic: root.arabic;
+                text: root.arabic ? "المحاذاة" : "Alignment";
+            }
+            Alignment {
+                x: root.arabic ? 0 : parent.width - self.width;
+                arabic: root.arabic; selected <=> root.position-index; updated => {root.updated();}
+            }
+        }
+        RangeSetting {
+            y: 322px; arabic: root.arabic; label: root.arabic ? "المسافة من الأعلى" : "Top offset";
+            suffix: " px"; low: 0; high: 72; accent: root.accent;
+            value <=> root.gap; updated => {root.updated();}
+        }
+    }
+
+    Rectangle {
+        x: root.arabic ? fields.x - 32px : fields.x + fields.width + 32px;
+        width: 1px; height: 358px; y: fields.y + 4px; background: #ffffff17;
+    }
+    Rectangle {
+        x: root.arabic ? root.gutter : parent.width - root.gutter - self.width;
+        y: fields.y; width: 332px; height: fields.height;
+        background: transparent;
+        SectionTitle {
+            x: 0; y: 0; width: parent.width; arabic: root.arabic;
+            text: root.arabic ? "معاينة" : "Preview";
+        }
+        for shade[i] in [#36383e,#dddfe3]: Rectangle {
+            x: (root.arabic ? 3px : parent.width - 48px) + i*27px; y: 6px;
+            width: 16px; height: 16px; border-radius: 4px;
+            background: shade;
+            border-width: 1px; border-color: #ffffff36;
+            if root.light-preview == (i==1) || hit.has-hover: Rectangle {
+                x: -4px; y: -4px; width: 24px; height: 24px; border-radius: 6px;
+                border-width: 1px; border-color: #a5a7ad;
+            }
+            hit := TouchArea {
+                x: -4px; y: -4px; width: 24px; height: 24px;
+                mouse-cursor: pointer;
+                clicked => { root.light-preview = (i==1); }
+            }
+        }
+        preview := Rectangle {
+            y: 42px; width: parent.width; height: 248px;
+            border-radius: 9px; clip: true;
+            background: root.light-preview ? @linear-gradient(180deg, #e9eaec, #d5d7dc) : @linear-gradient(180deg, #323338, #232429);
+            border-width: 1px; border-color: root.light-preview ? #c9cbd1 : #3a3c40;
+            for j in 10: Rectangle {
+                x: 16px + j*33.3px; width: 1px;
+                background: root.light-preview ? #00000009 : #ffffff08;
+            }
+            for j in 8: Rectangle {
+                y: 14px + j*32px; height: 1px;
+                background: root.light-preview ? #00000009 : #ffffff08;
+            }
+            Rectangle {
+                property <length> unit: root.size-pct / 100 * 0.92px;
+                y: root.gap * 0.92px;
+                x: 12px + root.position-index * (parent.width - self.width - 24px) / 2;
+                width: preview-bar.compact-width; height: 54 * unit;
+                border-radius: 26 * unit;
+                background: #111119.with-alpha(1 - root.transparency / 100);
+                preview-bar := IslandBar {
+                    width: parent.width; u: parent.unit;
+                    accent: root.accent; clock: root.clock; arabic: root.arabic;
+                }
+            }
+        }
+        Text {
+            x: 80px; y: 0; width: parent.width - 160px; height: 28px;
+            text: round(preview-bar.compact-width / 0.92px) + " × " + round(54*root.size-pct/100) + " px";
+            color: #b5b6bb;
+            horizontal-alignment: center; vertical-alignment: center;
+            font-size: 12px; font-weight: 500;
+        }
+        Divider { y: 306px; }
+        Rectangle {
+            height: 60px; y: 314px;
+            background: transparent;
+            Path {
+                x: root.arabic ? parent.width - self.width - 1px : 1px; y: 18px;
+                width: 25px; height: 22px; stroke: #b1b3b9; stroke-width: 1.6px;
+                commands: "M2 1H22Q24 1 24 3V14Q24 16 22 16H2Q0 16 0 14V3Q0 1 2 1Z M12 16V21 M6 21H18";
+            }
+            Caption {
+                x: root.arabic ? parent.width - self.width - 42px : 42px;
+                y: 5px; width: 154px; height: 24px; arabic: root.arabic;
+                font-weight: 600;
+                text: (root.arabic ? "الشاشة " : "Display ") + root.monitor-number;
+            }
+            Caption {
+                x: root.arabic ? parent.width - self.width - 42px : 42px;
+                y: 31px; width: 154px; height: 20px; arabic: root.arabic;
+                text: root.resolution; font-size: 13px; color: #aeb0b5;
+            }
+            if root.monitor-count > 1: ControlButton {
+                x: root.arabic ? 0 : parent.width - self.width;
+                width: 107px;
+                label: root.arabic ? "تبديل الشاشة" : "Next display";
+                activate => {root.next-monitor();}
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - self.height; height: 68px; background: #141517;
+        Divider { y: 0; }
+        ControlButton {
+            x: root.arabic ? parent.width - self.width - root.gutter : root.gutter;
+            width: 164px; arabic: root.arabic; outline: false; fill: #141517; ink: #b4b6bc;
+            label: root.arabic ? "استعادة الافتراضي" : "Restore defaults";
+            glyph: "M2 2V8H8 M2 8C4 -1 18 -1 18 10C18 18 8 22 3 15";
+            activate => {root.restore();}
+        }
+        ControlButton {
+            x: root.arabic ? root.gutter : parent.width - self.width - root.gutter;
+            width: 100px; height: 35px; outline: false;
+            fill: root.accent; ink: root.contrast;
+            label: root.arabic ? "تم" : "Done";
+            activate => {root.finish();}
+        }
+    }
+}

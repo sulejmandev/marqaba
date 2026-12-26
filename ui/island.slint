@@ -95,6 +95,7 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     callback toggle;
+    callback settings;
     callback exit-app;
 
     title: "Marqaba";
@@ -148,9 +149,16 @@ export component Island inherits Window {
                 }
             }
             Action {
-                y: 77*root.u; width: 101*root.u; height: 36*root.u;
+                y: 77*root.u; x: 0; width: 101*root.u; height: 36*root.u;
                 label: root.arabic ? "خروج" : "Quit"; font: 14*root.u;
                 activate => {root.exit-app();}
+            }
+            Action {
+                y: 77*root.u; x: 112*root.u; width: 224*root.u; height: 36*root.u;
+                fill: root.accent;
+                ink: root.accent.red * 0.299 + root.accent.green * 0.587 + root.accent.blue * 0.114 > 131 ? #141419 : white;
+                label: root.arabic ? "لوحة التحكم" : "Dashboard"; font: 15*root.u;
+                activate => {root.settings();}
             }
         }
     }
