@@ -1,0 +1,93 @@
+export component MarqabaMark inherits Rectangle {
+    in property <color> accent;
+    in property <bool> blink;
+    in property <float> gaze: 1;
+    width: 36px;
+    height: self.width * 84 / 125;
+    background: transparent;
+
+    Path {
+        width: parent.width; height: parent.height;
+        commands: "M0 84 Q-1 84 0 82 L9 62 Q10 60 12 60 C24 59 27 48 35 32 C45 12 59 0 80 0 C106 0 125 18 125 45 L125 80 Q125 84 121 84 H86 C66 84 53 80 43 70 C34 80 22 84 0 84Z";
+        fill: root.accent;
+    }
+    Rectangle {
+        x: root.width * 0.435;
+        y: root.height * 0.375;
+        width: root.width * 0.412;
+        height: root.height * 0.274;
+        border-radius: self.height / 2;
+        background: #101416;
+        Rectangle {
+            width: root.width * 0.112;
+            height: root.blink ? 1px : self.width;
+            x: (parent.width - self.width) / 2 + parent.width * 0.246 * root.gaze;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.height / 2;
+            background: #fff2cf;
+            animate height { duration: 65ms; }
+            animate x { duration: 170ms; easing: ease-out; }
+        }
+    }
+}
+
+export component IslandBar inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <string> clock;
+    in property <color> accent;
+
+    out property <length> compact-width: 226*root.u;
+    height: 54*root.u;
+    background: transparent;
+    MarqabaMark { x: 16*root.u; width: 36*root.u; accent: root.accent; }
+    Text {
+        x: 62*root.u;
+        y: 0; height: 54*root.u; width: parent.width - self.x - 98*root.u;
+        horizontal-alignment: left; vertical-alignment: center;
+        color: #ffffff; font-size: (root.arabic ? 18 : 13)*root.u; font-weight: 700;
+        text: root.arabic ? "مرقبة" : "Marqaba";
+    }
+    Rectangle {
+        x: parent.width - 99*root.u; y: 18*root.u;
+        background: #ffffff36; width: 1px; height: 18*root.u;
+    }
+    Text {
+        x: parent.width - 93*root.u; y: 0; height: 54*root.u; width: 60*root.u;
+        text: root.clock; color: #edeaf1;
+        horizontal-alignment: center; vertical-alignment: center; font-size: 15*root.u; font-weight: 600;
+    }
+}
+
+export component Island inherits Window {
+    in property <length> u: 1px;
+    in property <int> gap: 12;
+    in property <int> position-index: 1;
+    in property <int> monitor;
+    in property <bool> arabic: true;
+    in property <string> clock;
+    in property <color> accent: #ff7428;
+    in property <float> alpha: 0.96;
+
+    title: "Marqaba";
+    icon: @image-url("../assets/marqaba.png");
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    out property <length> compact-width: bar.compact-width;
+    preferred-width: 226px;
+    preferred-height: 54px;
+    min-width: 1px;
+    min-height: 1px;
+    Rectangle {
+        width: parent.width; height: parent.height;
+        border-radius: 26*root.u;
+        background: #111119.with-alpha(root.alpha);
+        clip: true;
+        bar := IslandBar {
+            y: 0; width: parent.width; u: root.u;
+            accent: root.accent;
+            clock: root.clock; arabic: root.arabic;
+        }
+    }
+}

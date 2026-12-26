@@ -1,0 +1,79 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
+slint::slint! {
+    #[edition = "1.19"]
+    export { Island } from "ui/island.slint";
+}
+mod placement;
+
+use slint::{
+    ComponentHandle, Timer, TimerMode,
+    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+};
+use std::time::Duration;
+
+fn clock() -> slint::SharedString {
+    chrono::Local::now().format("%H:%M").to_string().into()
+}
+
+fn run_island() -> Result<(), Box<dyn std::error::Error>> {
+    let ui = Island::new()?;
+    ui.set_clock(clock());
+    let weak = ui.as_weak();
+    ui.window().on_winit_window_event(move |_, event| {
+        let Some(ui) = weak.upgrade() else {
+            return EventResult::Propagate;
+        };
+        match event {
+            WindowEvent::ScaleFactorChanged { .. } => {
+                let weak = ui.as_weak();
+                slint::Timer::single_shot(Duration::ZERO, move || {
+                    if let Some(ui) = weak.upgrade() {
+                        placement::place(&ui);
+                    }
+                });
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
+    let maintenance = Timer::default();
+    let weak = ui.as_weak();
+    maintenance.start(TimerMode::Repeated, Duration::from_secs(5), move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_clock(clock());
+            placement::place(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    slint::spawn_local(async move {
+        if let Some(ui) = weak.upgrade()
+            && ui.window().winit_window().await.is_ok()
+        {
+            placement::place(&ui);
+        }
+    })?;
+    ui.show()?;
+    slint::run_event_loop()?;
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let renderer = std::env::var("MARQABA_RENDERER").unwrap_or_else(|_| "software".into());
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name(renderer)
+        .with_winit_window_attributes_hook(|attrs| {
+            #[cfg(windows)]
+            let attrs = {
+                use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+                attrs.with_skip_taskbar(true).with_undecorated_shadow(false)
+            };
+            attrs
+                .with_decorations(false)
+                .with_resizable(false)
+                .with_active(false)
+        })
+        .select()?;
+    run_island()
+}

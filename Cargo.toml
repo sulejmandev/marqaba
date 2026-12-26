@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "marqaba"
+version = "0.0.1"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[features]
+skia = ["slint/renderer-skia"]
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = [
+    "std", "compat-1-18", "unstable-winit-030", "renderer-femtovg", "renderer-software",
+] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+strip = true
