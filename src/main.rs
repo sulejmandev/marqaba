@@ -149,8 +149,10 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     let weak = ui.as_weak();
     slint::spawn_local(async move {
         if let Some(ui) = weak.upgrade()
-            && ui.window().winit_window().await.is_ok()
+            && let Ok(_window) = ui.window().winit_window().await
         {
+            #[cfg(windows)]
+            placement::install_borderless_frame(&_window);
             placement::place(&ui);
         }
     })?;

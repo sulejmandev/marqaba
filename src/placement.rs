@@ -69,43 +69,108 @@ fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, _diameter: i32) {
 }
 
 #[cfg(windows)]
-fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, diameter: i32) {
+pub use win32::install_borderless_frame;
+#[cfg(windows)]
+use win32::resize;
+
+#[cfg(windows)]
+mod win32 {
+    use super::Window;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
         Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn},
-        UI::WindowsAndMessaging::{
-            GWL_STYLE, GetWindowLongW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER,
-            SetWindowLongW, SetWindowPos, WS_OVERLAPPEDWINDOW, WS_POPUP,
+        UI::{
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::{
+                GWL_STYLE, GetWindowLongW, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+                SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongW, SetWindowPos, WM_NCACTIVATE,
+                WM_NCDESTROY, WM_NCPAINT, WM_STYLECHANGING, WS_OVERLAPPEDWINDOW, WS_POPUP,
+            },
         },
     };
-    let Ok(handle) = window.window_handle() else {
-        return;
-    };
-    let RawWindowHandle::Win32(native) = handle.as_raw() else {
-        return;
-    };
-    let hwnd = native.hwnd.get() as *mut _;
 
-    // Move and resize together to keep the island anchored throughout the animation.
-    // SAFETY: the borrowed native window is live on its owning UI thread. Windows
-    // assumes ownership of the rounded region only after a successful SetWindowRgn.
-    unsafe {
-        // Winit keeps the caption style on borderless windows for Aero Snap.
-        // Clipping a window with that style exposes a classic title bar.
-        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-        let mut flags = SWP_NOACTIVATE | SWP_NOZORDER;
-        if style & WS_OVERLAPPEDWINDOW != 0 {
-            SetWindowLongW(
-                hwnd,
-                GWL_STYLE,
-                ((style & !WS_OVERLAPPEDWINDOW) | WS_POPUP) as i32,
-            );
-            flags |= SWP_FRAMECHANGED;
+    fn hwnd(window: &Window) -> Option<HWND> {
+        let RawWindowHandle::Win32(native) = window.window_handle().ok()?.as_raw() else {
+            return None;
+        };
+        Some(native.hwnd.get() as HWND)
+    }
+
+    fn borderless(style: u32) -> u32 {
+        (style & !WS_OVERLAPPEDWINDOW) | WS_POPUP
+    }
+
+    // Winit can restore caption bits for Aero Snap without a resize. A rounded
+    // window region then lets Windows paint the classic caption over our content.
+    unsafe extern "system" fn island_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        id: usize,
+        _: usize,
+    ) -> LRESULT {
+        // SAFETY: Installed on the island's UI thread for the lifetime of this HWND.
+        unsafe {
+            match msg {
+                WM_STYLECHANGING if wparam as i32 == GWL_STYLE && lparam != 0 => {
+                    // Windows supplies a writable STYLESTRUCT for this message.
+                    let change = lparam as *mut STYLESTRUCT;
+                    (*change).styleNew = borderless((*change).styleNew);
+                }
+                WM_NCPAINT => return 0,
+                // Let winit track activation, but ask DefWindowProc to skip frame painting.
+                WM_NCACTIVATE => return DefSubclassProc(hwnd, msg, wparam, -1),
+                WM_NCDESTROY => {
+                    RemoveWindowSubclass(hwnd, Some(island_proc), id);
+                }
+                _ => {}
+            }
+            DefSubclassProc(hwnd, msg, wparam, lparam)
         }
-        SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w as i32, h as i32, flags);
-        let region = CreateRoundRectRgn(0, 0, w as i32 + 1, h as i32 + 1, diameter, diameter);
-        if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
-            DeleteObject(region);
+    }
+
+    pub fn install_borderless_frame(window: &Window) {
+        let Some(hwnd) = hwnd(window) else { return };
+        // SAFETY: The caller owns the live winit window on the event-loop thread.
+        // The subclass has no borrowed data and removes itself on WM_NCDESTROY.
+        unsafe {
+            if SetWindowSubclass(hwnd, Some(island_proc), 1, 0) == 0 {
+                eprintln!("Unable to install the island window style handler");
+            }
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            SetWindowLongW(hwnd, GWL_STYLE, borderless(style) as i32);
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            );
+        }
+    }
+
+    pub(super) fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, diameter: i32) {
+        let Some(hwnd) = hwnd(window) else { return };
+        // SAFETY: The borrowed window is live on its UI thread. Windows owns the
+        // region only after a successful SetWindowRgn.
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                x,
+                y,
+                w as i32,
+                h as i32,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+            let region = CreateRoundRectRgn(0, 0, w as i32 + 1, h as i32 + 1, diameter, diameter);
+            if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
+                DeleteObject(region);
+            }
         }
     }
 }
