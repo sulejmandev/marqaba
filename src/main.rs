@@ -2,7 +2,7 @@
 
 slint::slint! {
     #[edition = "1.19"]
-    export { Island } from "ui/island.slint";
+    export { Assistant, Island } from "ui/island.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod dashboard;
@@ -29,6 +29,8 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
     ui.set_accent(settings.color());
+    ui.set_assistant(settings.assistant);
+    ui.set_motion(settings.motion);
     ui.set_gap(settings.gap);
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);

@@ -1,3 +1,7 @@
+@rust-attr(derive(serde::Serialize, serde::Deserialize))
+@rust-attr(serde(rename_all = "lowercase"))
+export enum Assistant { mark, eyes, pulse, hidden }
+
 export component MarqabaMark inherits Rectangle {
     in property <color> accent;
     in property <bool> blink;
@@ -31,6 +35,64 @@ export component MarqabaMark inherits Rectangle {
     }
 }
 
+export component Companion inherits Rectangle {
+    in property <Assistant> style;
+    in property <color> accent;
+    in property <bool> motion;
+    in property <length> u: 1px;
+    width: 36 * u;
+    height: 26 * u;
+    background: transparent;
+
+    private property <bool> moving: motion && style != Assistant.hidden;
+    private property <bool> blink;
+    private property <bool> glance;
+    Timer {
+        running: root.moving;
+        interval: root.style == Assistant.pulse ? 2300ms : 4800ms;
+        triggered => {
+            root.blink = true;
+            root.glance = !root.glance;
+        }
+    }
+    Timer {
+        running: root.blink && root.moving;
+        interval: 145ms;
+        triggered => { root.blink = false; }
+    }
+    if style == Assistant.mark: MarqabaMark {
+        width: parent.width;
+        accent: root.accent;
+        blink: root.moving && root.blink;
+        gaze: root.moving && root.glance ? -1 : 1;
+    }
+    if style == Assistant.eyes: Rectangle {
+        background: transparent;
+        for side in [0,1]: Rectangle {
+            width: 6*root.u;
+            height: (root.moving && root.blink ? 2 : 15)*root.u;
+            x: (8 + side*14 + (root.moving && root.glance ? -2 : 0))*root.u;
+            y: (parent.height - self.height)/2;
+            border-radius: self.width/2;
+            background: root.accent;
+            animate height {duration: 65ms;}
+            animate x {duration: 170ms; easing: ease-out;}
+        }
+    }
+    if style == Assistant.pulse: Rectangle {
+        background: transparent;
+        for level[i] in [7, 14, 21, 12, 7]: Rectangle {
+            width: 3.5*root.u;
+            height: (root.moving && root.blink ? 5 : level)*root.u;
+            x: (3 + i*6.5)*root.u;
+            y: (parent.height - self.height)/2;
+            border-radius: self.width/2;
+            background: root.accent;
+            animate height {duration: 130ms; easing: ease-in-out;}
+        }
+    }
+}
+
 export component Action inherits Rectangle {
     in property <string> label;
     in property <color> fill: #282a36;
@@ -51,15 +113,20 @@ export component IslandBar inherits Rectangle {
     in property <length> u: 1px;
     in property <bool> arabic;
     in property <bool> expanded;
+    in property <Assistant> assistant;
+    in property <bool> motion;
     in property <string> clock;
     in property <color> accent;
 
-    out property <length> compact-width: 226*root.u;
+    out property <length> compact-width: (root.assistant == Assistant.hidden ? 186 : 226)*root.u;
     height: 54*root.u;
     background: transparent;
-    MarqabaMark { x: 16*root.u; width: 36*root.u; accent: root.accent; }
+    if root.assistant != Assistant.hidden: Companion {
+        x: 16*root.u; u: root.u;
+        style: root.assistant; accent: root.accent; motion: root.motion;
+    }
     Text {
-        x: 62*root.u;
+        x: (root.assistant == Assistant.hidden ? 22 : 62)*root.u;
         y: 0; height: 54*root.u; width: parent.width - self.x - 98*root.u;
         horizontal-alignment: left; vertical-alignment: center;
         color: #ffffff; font-size: (root.arabic ? 18 : 13)*root.u; font-weight: 700;
@@ -88,6 +155,8 @@ export component Island inherits Window {
     in property <int> monitor;
     in property <bool> arabic: true;
     in property <bool> expanded;
+    in property <Assistant> assistant;
+    in property <bool> motion;
     in property <bool> hovering-file;
     in property <string> filename;
     in property <string> clock;
@@ -117,7 +186,7 @@ export component Island inherits Window {
         clip: true;
         bar := IslandBar {
             y: 0; width: parent.width; u: root.u;
-            accent: root.accent;
+            accent: root.accent; assistant: root.assistant; motion: root.motion;
             clock: root.clock; arabic: root.arabic; expanded: root.expanded;
         }
         TouchArea {

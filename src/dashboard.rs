@@ -52,6 +52,8 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_gap(value.gap);
     ui.set_monitor_number(value.monitor as i32 + 1);
     ui.set_accent(value.color());
+    ui.set_assistant(value.assistant);
+    ui.set_motion(value.motion);
     ui.set_hex(format!("#{:06X}", value.accent).into());
     ui.set_valid(true);
 }
@@ -59,6 +61,8 @@ fn populate(ui: &Dashboard, value: &Settings) {
 fn publish(ui: &Dashboard) {
     let settings = Settings {
         arabic: ui.get_arabic(),
+        assistant: ui.get_assistant(),
+        motion: ui.get_motion(),
         position: ui.get_position_index(),
         size: ui.get_size_pct(),
         transparency: ui.get_transparency(),

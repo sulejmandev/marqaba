@@ -1,4 +1,4 @@
-import { IslandBar, MarqabaMark } from "island.slint";
+import { Assistant, Companion, IslandBar, MarqabaMark } from "island.slint";
 
 component ControlButton inherits Rectangle {
     in property <string> label;
@@ -189,12 +189,81 @@ component Alignment inherits Rectangle {
     }
 }
 
+component AssistantPicker inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in-out property <Assistant> selected;
+    in-out property <bool> motion;
+    callback updated;
+
+    background: transparent;
+    for option[i] in [
+        { kind: Assistant.mark, label: root.arabic ? "الميم" : "Mark" },
+        { kind: Assistant.eyes, label: root.arabic ? "عيون" : "Eyes" },
+        { kind: Assistant.pulse, label: root.arabic ? "نبض" : "Pulse" },
+        { kind: Assistant.hidden, label: root.arabic ? "إخفاء" : "Hide" }
+    ]: Rectangle {
+        property <bool> active: root.selected == option.kind;
+        y: 0; x: (root.arabic ? 3-i : i)*85px;
+        width: 77px; height: 57px; border-radius: 6px;
+        border-color: active ? root.accent : pick.has-hover ? #67686c : #393a3e;
+        border-width: 1px;
+        background: active ? root.accent.with-alpha(0.09) : pick.has-hover ? #292a2d : #1e1f22;
+        if option.kind != Assistant.hidden: Companion {
+            y: 8px; u: 0.68px; style: option.kind;
+            accent: active ? root.accent : #b8b9bf;
+        }
+        if option.kind == Assistant.hidden: Path {
+            width: 16px; height: 16px; y: 9px; x: (parent.width - self.width)/2;
+            stroke: active ? root.accent : #b8b9bf; stroke-width: 1.45px;
+            commands: "M2 9 A7 7 0 1 0 16 9 A7 7 0 1 0 2 9 M4 4 L14 14";
+        }
+        Text {
+            y: 28px; width: parent.width; height: 24px;
+            text: option.label; color: active ? white : #c0c1c6;
+            font-size: 13px; horizontal-alignment: center; vertical-alignment: center;
+        }
+        pick := TouchArea {
+            accessible-role: button;
+            accessible-label: option.label;
+            mouse-cursor: pointer;
+            clicked => { root.selected = option.kind; root.updated(); }
+        }
+    }
+    Rectangle {
+        y: 66px; height: 36px; background: transparent;
+        opacity: root.selected == Assistant.hidden ? 0.42 : 1;
+        Caption {
+            x: 0; width: parent.width; arabic: root.arabic;
+            text: root.arabic ? "حركة المساعد" : "Assistant animation";
+        }
+        Rectangle {
+            x: root.arabic ? 0 : parent.width - self.width;
+            width: 36px; height: 20px; border-radius: 10px;
+            background: root.motion ? root.accent : #525359;
+            Rectangle {
+                x: root.motion ? 19px : 3px;
+                width: 14px; height: 14px; border-radius: 7px;
+                background: #ffffff;
+                animate x {duration: 120ms; easing: ease-out;}
+            }
+        }
+        TouchArea {
+            enabled: root.selected != Assistant.hidden;
+            mouse-cursor: pointer;
+            clicked => { root.motion = !root.motion; root.updated(); }
+        }
+    }
+}
+
 export component Dashboard inherits Window {
     title: root.arabic ? "مرقبة — إعدادات الجزيرة" : "Marqaba — Island settings";
     icon: @image-url("../assets/marqaba.png");
     width: 852px; height: 548px;
     background: #17181a;
     in-out property <bool> arabic: true;
+    in-out property <Assistant> assistant;
+    in-out property <bool> motion;
     in-out property <int> size-pct: 100;
     in-out property <int> transparency: 8;
     in-out property <int> gap: 12;
@@ -337,7 +406,7 @@ export component Dashboard inherits Window {
             }
         }
         preview := Rectangle {
-            y: 42px; width: parent.width; height: 248px;
+            y: 42px; width: parent.width; height: 140px;
             border-radius: 9px; clip: true;
             background: root.light-preview ? @linear-gradient(180deg, #e9eaec, #d5d7dc) : @linear-gradient(180deg, #323338, #232429);
             border-width: 1px; border-color: root.light-preview ? #c9cbd1 : #3a3c40;
@@ -345,7 +414,7 @@ export component Dashboard inherits Window {
                 x: 16px + j*33.3px; width: 1px;
                 background: root.light-preview ? #00000009 : #ffffff08;
             }
-            for j in 8: Rectangle {
+            for j in 4: Rectangle {
                 y: 14px + j*32px; height: 1px;
                 background: root.light-preview ? #00000009 : #ffffff08;
             }
@@ -358,6 +427,7 @@ export component Dashboard inherits Window {
                 background: #111119.with-alpha(1 - root.transparency / 100);
                 preview-bar := IslandBar {
                     width: parent.width; u: parent.unit;
+                    assistant: root.assistant; motion: root.motion;
                     accent: root.accent; clock: root.clock; arabic: root.arabic;
                 }
             }
@@ -368,6 +438,12 @@ export component Dashboard inherits Window {
             color: #b5b6bb;
             horizontal-alignment: center; vertical-alignment: center;
             font-size: 12px; font-weight: 500;
+        }
+        AssistantPicker {
+            y: 196px; height: 102px;
+            arabic: root.arabic; accent: root.accent;
+            selected <=> root.assistant; motion <=> root.motion;
+            updated => { root.updated(); }
         }
         Divider { y: 306px; }
         Rectangle {

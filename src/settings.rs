@@ -1,3 +1,4 @@
+use crate::Assistant;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use slint::Color;
@@ -13,6 +14,8 @@ pub struct Settings {
     pub monitor: usize,
     pub arabic: bool,
     pub accent: u32,
+    pub assistant: Assistant,
+    pub motion: bool,
 }
 
 impl Default for Settings {
@@ -25,6 +28,8 @@ impl Default for Settings {
             monitor: 0,
             arabic: true,
             accent: 0xff7428,
+            assistant: Assistant::Mark,
+            motion: true,
         }
     }
 }
