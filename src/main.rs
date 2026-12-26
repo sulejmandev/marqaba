@@ -12,7 +12,13 @@ mod settings;
 use settings::Settings;
 use slint::{
     ComponentHandle, Timer, TimerMode,
-    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+    winit_030::{
+        EventResult, WinitWindowAccessor,
+        winit::{
+            event::{ElementState, WindowEvent},
+            keyboard::{Key, NamedKey},
+        },
+    },
 };
 use std::{
     cell::RefCell,
@@ -116,6 +122,17 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
                         placement::place(&ui);
                     }
                 });
+            }
+            WindowEvent::KeyboardInput { event, .. }
+                if event.state == ElementState::Pressed && !event.repeat =>
+            {
+                match &event.logical_key {
+                    Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
+                    Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),
+                    Key::Character(c) if c == "," => ui.invoke_settings(),
+                    _ => return EventResult::Propagate,
+                }
+                return EventResult::PreventDefault;
             }
             _ => {}
         }
