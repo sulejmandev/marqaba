@@ -12,7 +12,10 @@ use slint::{
     ComponentHandle, Timer, TimerMode,
     winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
 };
-use std::time::Duration;
+use std::{
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 fn clock() -> slint::SharedString {
     chrono::Local::now().format("%H:%M").to_string().into()
@@ -28,10 +31,41 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_monitor(settings.monitor as i32);
 }
 
+fn toggle(ui: &Island, animation: &Rc<Timer>) {
+    let opening = !ui.get_expanded();
+    ui.set_expanded(opening);
+    let start = ui.get_progress();
+    let end = if opening { 1.0 } else { 0.0 };
+    let epoch = Instant::now();
+    let weak = ui.as_weak();
+    let active = Rc::downgrade(animation);
+    animation.start(TimerMode::Repeated, Duration::from_millis(16), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let t = (epoch.elapsed().as_secs_f32() / 0.21).min(1.0);
+        let eased = 1.0 - (1.0 - t).powi(3);
+        ui.set_progress(start + (end - start) * eased);
+        placement::place(&ui);
+        if t >= 1.0
+            && let Some(timer) = active.upgrade()
+        {
+            timer.stop();
+        }
+    });
+}
+
 fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     let ui = Island::new()?;
     configure(&ui, &Settings::load());
     ui.set_clock(clock());
+    let animation = Rc::new(Timer::default());
+    let weak = ui.as_weak();
+
+    ui.on_toggle(move || toggle(&weak.unwrap(), &animation));
+
+    ui.on_exit_app(|| {
+        let _ = slint::quit_event_loop();
+    });
+
     let weak = ui.as_weak();
     ui.window().on_winit_window_event(move |_, event| {
         let Some(ui) = weak.upgrade() else {

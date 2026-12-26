@@ -16,8 +16,10 @@ pub fn place(ui: &Island) {
             .map(|m| m.scale_factor())
             .unwrap_or(window.scale_factor()) as f32;
         let unit = ui.get_u() * scale;
-        let width = (ui.get_compact_width() * scale).round() as u32;
-        let height = (54.0 * unit).round() as u32;
+        let progress = ui.get_progress();
+        let collapsed = ui.get_compact_width() * scale;
+        let width = (collapsed + (368.0 * unit - collapsed) * progress).round() as u32;
+        let height = ((54.0 + 56.0 * progress) * unit).round() as u32;
         let (left, top) = if let Some(m) = monitor {
             let origin = m.position();
             let space = (m.size().width as i32 - width as i32).max(0);

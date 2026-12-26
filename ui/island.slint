@@ -31,9 +31,26 @@ export component MarqabaMark inherits Rectangle {
     }
 }
 
+export component Action inherits Rectangle {
+    in property <string> label;
+    in property <color> fill: #282a36;
+    in property <color> ink: #f4f4fa;
+    in property <length> font: 14px;
+    callback activate;
+    border-radius: self.height/2;
+    background: touch.pressed ? fill.darker(12%) : touch.has-hover ? fill.brighter(15%) : fill;
+    Text {
+        text: root.label; color: root.ink;
+        horizontal-alignment: center; vertical-alignment: center;
+        font-size: root.font; font-weight: 600;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.activate(); } }
+}
+
 export component IslandBar inherits Rectangle {
     in property <length> u: 1px;
     in property <bool> arabic;
+    in property <bool> expanded;
     in property <string> clock;
     in property <color> accent;
 
@@ -57,6 +74,11 @@ export component IslandBar inherits Rectangle {
         text: root.clock; color: #edeaf1;
         horizontal-alignment: center; vertical-alignment: center; font-size: 15*root.u; font-weight: 600;
     }
+    Path {
+        x: parent.width - 30*root.u; y: 23*root.u; width: 12*root.u; height: 7*root.u;
+        stroke: root.accent; stroke-width: 2*root.u;
+        commands: root.expanded ? "M1 7 L7 1 L13 7" : "M1 1 L7 7 L13 1";
+    }
 }
 
 export component Island inherits Window {
@@ -65,9 +87,13 @@ export component Island inherits Window {
     in property <int> position-index;
     in property <int> monitor;
     in property <bool> arabic: true;
+    in property <bool> expanded;
     in property <string> clock;
     in property <color> accent: #ff7428;
     in property <float> alpha: 0.96;
+    in property <float> progress;
+    callback toggle;
+    callback exit-app;
 
     title: "Marqaba";
     icon: @image-url("../assets/marqaba.png");
@@ -87,7 +113,22 @@ export component Island inherits Window {
         bar := IslandBar {
             y: 0; width: parent.width; u: root.u;
             accent: root.accent;
-            clock: root.clock; arabic: root.arabic;
+            clock: root.clock; arabic: root.arabic; expanded: root.expanded;
+        }
+        TouchArea {
+            width: parent.width; y: 0; height: 54*root.u;
+            mouse-cursor: pointer;
+            clicked => { root.toggle(); }
+        }
+        if root.progress > 0.1: Rectangle {
+            y: 55*root.u; x: 16*root.u; width: parent.width - 32*root.u; height: 55*root.u;
+            opacity: root.progress;
+            background: transparent;
+            Action {
+                y: 7*root.u; width: 101*root.u; height: 36*root.u;
+                label: root.arabic ? "خروج" : "Quit"; font: 14*root.u;
+                activate => {root.exit-app();}
+            }
         }
     }
 }
