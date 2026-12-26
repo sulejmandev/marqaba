@@ -52,6 +52,8 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_gap(value.gap);
     ui.set_monitor_number(value.monitor as i32 + 1);
     ui.set_accent(value.color());
+    ui.set_hex(format!("#{:06X}", value.accent).into());
+    ui.set_valid(true);
 }
 
 fn publish(ui: &Dashboard) {
@@ -107,6 +109,28 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         populate(&ui, &Settings::default());
         refresh_monitor(&ui);
         publish(&ui);
+    });
+    let weak = ui.as_weak();
+    ui.on_choose_color(move |color| {
+        let ui = weak.unwrap();
+        ui.set_accent(color);
+        ui.set_hex(format!("#{:06X}", color.as_argb_encoded() & 0xffffff).into());
+        ui.set_valid(true);
+        publish(&ui);
+    });
+    let weak = ui.as_weak();
+    ui.on_edit_color(move |text| {
+        let ui = weak.unwrap();
+        let text = text.trim();
+        let hex = text.strip_prefix('#').unwrap_or(text);
+        let color = u32::from_str_radix(hex, 16)
+            .ok()
+            .filter(|_| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        ui.set_valid(color.is_some());
+        if let Some(color) = color {
+            ui.set_accent(slint::Color::from_argb_encoded(0xff000000 | color));
+            publish(&ui);
+        }
     });
     let weak = ui.as_weak();
     ui.on_next_monitor(move || {

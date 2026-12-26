@@ -113,6 +113,60 @@ component RangeSetting inherits Rectangle {
     }
 }
 
+component ColorField inherits Rectangle {
+    in property <color> accent;
+    in property <bool> valid;
+    in property <bool> arabic;
+    in-out property <string> hex;
+    callback edited(string);
+    callback choose(color);
+
+    width: 156px; height: 35px;
+    border-radius: 6px; border-width: 1px;
+    background: #1d1e21;
+    border-color: !root.valid ? #fa7268 : input.has-focus ? root.accent : #393a3e;
+    input := TextInput {
+        x: 10px; width: 87px; y: 0; height: parent.height;
+        color: #f0f0f1; font-size: 14px; single-line: true;
+        text <=> root.hex; vertical-alignment: center;
+        edited => { root.edited(self.text); }
+    }
+    Rectangle { width: 1px; height: 21px; x: 96px; background: #ffffff1c; }
+    Rectangle {
+        x: 106px; width: 19px; height: 19px;
+        background: root.accent; border-radius: 4px;
+        border-width: 1px; border-color: #ffffff21;
+    }
+    Path {
+        x: 134px; y: 15px; width: 10px; height: 5px;
+        stroke: #c3c4c7; stroke-width: 1.5px; commands: "M0 0 L5 5 L10 0";
+    }
+    TouchArea {
+        x: 98px; width: 58px; mouse-cursor: pointer;
+        clicked => { palette.show(); }
+    }
+    palette := PopupWindow {
+        x: root.arabic ? 0 : root.width - self.width; y: root.height + 5px;
+        width: 244px; height: 54px;
+        Rectangle {
+            background: #222326;
+            border-width: 1px; border-color: #45464b;
+            for shade[i] in [#ff7428, #ac90ff, #76adff, #65dfc1, #ffc857, #fb8fa9, #ebebf5]: Rectangle {
+                x: 15px + i * 32px; width: 22px; height: 22px;
+                border-radius: 4px; background: shade;
+                if root.accent == shade || select.has-hover: Rectangle {
+                    x: -3px; y: -3px; width: 28px; height: 28px;
+                    border-radius: 6px; border-color: #eeeeef; border-width: 1px;
+                }
+                select := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.choose(shade); palette.close(); }
+                }
+            }
+        }
+    }
+}
+
 component Alignment inherits Rectangle {
     in property <bool> arabic;
     in-out property <int> selected;
@@ -146,12 +200,16 @@ export component Dashboard inherits Window {
     in-out property <int> gap: 12;
     in-out property <int> position-index: 1;
     in-out property <color> accent: #ff7428;
+    in-out property <string> hex;
+    in property <bool> valid: true;
     in property <string> clock;
     in property <int> monitor-count;
     in property <int> monitor-number;
     callback next-monitor;
     callback updated;
     callback restore;
+    callback edit-color(string);
+    callback choose-color(color);
     callback finish;
     in property <string> resolution;
     private property <bool> light-preview;
@@ -198,13 +256,33 @@ export component Dashboard inherits Window {
             x: 0; width: parent.width; y: 0; arabic: root.arabic;
             text: root.arabic ? "المظهر" : "Appearance";
         }
+        Rectangle {
+            y: 40px; height: 52px; background: transparent;
+            Caption {
+                x: 0; width: parent.width; arabic: root.arabic;
+                text: root.arabic ? "اللون الرئيسي" : "Accent color";
+            }
+            ColorField {
+                x: root.arabic ? 0 : parent.width - self.width;
+                accent: root.accent; valid: root.valid; arabic: root.arabic;
+                hex <=> root.hex;
+                edited(value) => { root.edit-color(value); }
+                choose(shade) => { root.choose-color(shade); }
+            }
+        }
+        if !root.valid: Text {
+            x: root.arabic ? 0 : parent.width - self.width;
+            y: 85px; height: 17px; width: 156px;
+            color: #ff9187; font-size: 12px; horizontal-alignment: center;
+            text: root.arabic ? "أدخل ست خانات HEX" : "Use six hex digits";
+        }
         RangeSetting {
-            y: 50px; arabic: root.arabic; label: root.arabic ? "حجم الجزيرة" : "Island size";
+            y: 96px; arabic: root.arabic; label: root.arabic ? "حجم الجزيرة" : "Island size";
             suffix: "%"; low: 80; high: 125; accent: root.accent;
             value <=> root.size-pct; updated => {root.updated();}
         }
         RangeSetting {
-            y: 117px; arabic: root.arabic; label: root.arabic ? "الشفافية" : "Transparency";
+            y: 149px; arabic: root.arabic; label: root.arabic ? "الشفافية" : "Transparency";
             suffix: "%"; low: 0; high: 60; accent: root.accent;
             value <=> root.transparency; updated => {root.updated();}
         }
