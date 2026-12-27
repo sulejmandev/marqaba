@@ -4,7 +4,10 @@
 
 use crate::VisibilityOptions;
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
+use std::{
+    cell::Cell,
+    time::{Duration, SystemTime},
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -147,17 +150,20 @@ impl Bounds {
 #[derive(Default)]
 pub struct Controller {
     dashboard_pid: Cell<Option<u32>>,
+    // Session-only. Count time spent asleep as part of the pause.
+    pause_window: Cell<Option<(SystemTime, Duration)>>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct State {
     fullscreen: Option<Bounds>,
+    paused: bool,
 }
 
 impl State {
     /// Use any point on the target display, in physical virtual-desktop pixels.
     pub fn hidden_at(&self, x: i32, y: i32) -> bool {
-        self.fullscreen.is_some_and(|screen| screen.contains(x, y))
+        self.paused || self.fullscreen.is_some_and(|screen| screen.contains(x, y))
     }
 }
 
@@ -166,13 +172,42 @@ impl Controller {
         self.dashboard_pid.set(pid);
     }
 
+    /// Pause all islands for up to an hour. Zero resumes normal policy now.
+    pub fn pause(&self, minutes: i32) {
+        self.pause_at(SystemTime::now(), minutes);
+    }
+
+    fn pause_at(&self, now: SystemTime, minutes: i32) {
+        let seconds = minutes.clamp(0, 60) as u64 * 60;
+        self.pause_window
+            .set((seconds > 0).then_some((now, Duration::from_secs(seconds))));
+    }
+
+    pub fn paused(&self) -> bool {
+        self.paused_at(SystemTime::now())
+    }
+
+    fn paused_at(&self, now: SystemTime) -> bool {
+        // A backwards clock change must not leave an unreachable island.
+        if let Some((start, duration)) = self.pause_window.get()
+            && now
+                .duration_since(start)
+                .is_ok_and(|elapsed| elapsed < duration)
+        {
+            return true;
+        }
+        self.pause_window.set(None);
+        false
+    }
+
     pub fn poll(&self, settings: &Visibility) -> State {
-        let fullscreen = if settings.hide_fullscreen || settings.needs_name() {
+        let paused = self.paused();
+        let fullscreen = if !paused && (settings.hide_fullscreen || settings.needs_name()) {
             native::foreground(self.dashboard_pid.get(), settings)
         } else {
             None
         };
-        State { fullscreen }
+        State { fullscreen, paused }
     }
 }
 
@@ -334,6 +369,7 @@ mod tests {
     fn hides_only_the_foreground_display() {
         let state = State {
             fullscreen: Some(LEFT),
+            ..State::default()
         };
         assert!(state.hidden_at(-1920, -120));
         assert!(state.hidden_at(-1, 959));
@@ -380,5 +416,31 @@ mod tests {
         assert!(!settings.hides_fullscreen(Some("cs2.exe")));
         assert!(!settings.hides_fullscreen(None));
         assert_eq!(Policy::from_index(42), Policy::Default);
+    }
+
+    #[test]
+    fn pause_expires_across_sleep_and_can_be_cancelled() {
+        let controller = Controller::default();
+        let start = SystemTime::UNIX_EPOCH;
+        controller.pause_at(start, 15);
+        assert!(controller.paused_at(start + Duration::from_secs(899)));
+        assert!(!controller.paused_at(start + Duration::from_secs(900)));
+        assert!(!controller.paused_at(start));
+        controller.pause_at(start + Duration::from_secs(30), 60);
+        assert!(!controller.paused_at(start));
+        controller.pause_at(start, 60);
+        controller.pause_at(start, 0);
+        assert!(!controller.paused_at(start));
+    }
+
+    #[test]
+    fn pause_overrides_all_monitors_and_app_rules() {
+        let controller = Controller::default();
+        controller.pause(30);
+        let state = controller.poll(&Visibility::default());
+        assert!(state.hidden_at(-1920, -120));
+        assert!(state.hidden_at(0, 0));
+        controller.pause(0);
+        assert!(!controller.paused());
     }
 }

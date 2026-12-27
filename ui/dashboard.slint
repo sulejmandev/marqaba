@@ -55,6 +55,8 @@ export component Dashboard inherits Window {
     min-width: 740px; min-height: 576px;
     background: #181818;
     in-out property <bool> arabic: true;
+    in property <bool> paused;
+    callback pause(int);
     in-out property <VisibilityOptions> visibility;
     in-out property <SurfaceStyle> appearance;
     in-out property <BehaviorOptions> behavior;
@@ -272,6 +274,7 @@ export component Dashboard inherits Window {
                 x: 0; y: 0; width: rows.width; height: rows.height - 16px;
                 arabic: root.arabic; accent: root.accent;
                 options <=> root.visibility;
+                paused:root.paused; pause(minutes) => {root.pause(minutes);}
                 updated => {root.updated();}
             }
             if root.page == Page.shortcuts: Rectangle {

@@ -14,6 +14,14 @@ use std::{
 pub struct Panel(Option<Child>);
 
 impl Panel {
+    pub fn notify(&mut self, line: &str) {
+        if let Some(child) = self.0.as_mut()
+            && let Some(input) = child.stdin.as_mut()
+        {
+            let _ = writeln!(input, "{line}");
+        }
+    }
+
     pub fn pid(&mut self) -> Option<u32> {
         let process = self.0.as_mut()?;
         process.try_wait().ok()?.is_none().then(|| process.id())
@@ -39,6 +47,15 @@ impl Panel {
         writeln!(input)?;
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if let Some(minutes) = line
+                    .strip_prefix("pause ")
+                    .and_then(|s| s.parse::<i32>().ok())
+                {
+                    if tx.send_blocking(desktop::Command::Pause(minutes)).is_err() {
+                        break;
+                    }
+                    continue;
+                }
                 if let Ok(settings) = serde_json::from_str::<Settings>(&line)
                     && tx
                         .send_blocking(desktop::Command::Configure(Box::new(settings)))
@@ -206,6 +223,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         next.borrow_mut().refresh(&ui, true);
         ui.invoke_updated();
     });
+    ui.on_pause(|minutes| {
+        let _ = writeln!(io::stdout().lock(), "pause {minutes}");
+    });
     ui.on_finish(|| {
         let _ = slint::quit_event_loop();
     });
@@ -231,9 +251,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak = ui.as_weak();
     thread::spawn(move || {
-        for _ in io::stdin().lock().lines().map_while(Result::ok) {
+        for line in io::stdin().lock().lines().map_while(Result::ok) {
             if weak
-                .upgrade_in_event_loop(|ui| {
+                .upgrade_in_event_loop(move |ui| {
+                    if let Some(status) = line.strip_prefix("paused ") {
+                        ui.set_paused(status == "true");
+                        return;
+                    }
                     ui.window().set_minimized(false);
                     ui.window().with_winit_window(|w| w.focus_window());
                 })

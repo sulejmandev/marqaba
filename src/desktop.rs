@@ -4,6 +4,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 pub enum Command {
     Ready,
+    Pause(i32),
     Dashboard,
     Configure(Box<Settings>),
 }
@@ -16,16 +17,23 @@ struct Desktop {
     screens: Vec<displays::Display>,
     hosts: Vec<Host>,
     visibility: crate::visibility::Controller,
+    paused: bool,
 }
 
 impl Desktop {
     fn process(&mut self, command: Command) {
         match command {
             Command::Ready => self.refresh(false),
+            Command::Pause(minutes) => {
+                self.visibility.pause(minutes);
+                self.update_visibility();
+            }
             Command::Dashboard => {
                 if let Err(error) = self.panel.open(self.commands.clone(), &self.settings) {
                     self.hosts[0].ui.set_filename(error.to_string().into());
                 }
+                self.panel
+                    .notify(&format!("paused {}", self.visibility.paused()));
             }
             Command::Configure(next) => {
                 self.settings = *next;
@@ -113,6 +121,10 @@ impl Desktop {
     fn update_visibility(&mut self) {
         self.visibility.set_dashboard_pid(self.panel.pid());
         let state = self.visibility.poll(&self.settings.visibility);
+        if self.paused != self.visibility.paused() {
+            self.paused = self.visibility.paused();
+            self.panel.notify(&format!("paused {}", self.paused));
+        }
         for host in &mut self.hosts {
             let Some(screen) = self.screens.iter().find(|s| s.id == host.display_id) else {
                 continue;
@@ -163,6 +175,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         screens: Vec::new(),
         hosts: vec![first],
         visibility: Default::default(),
+        paused: false,
     }));
     let weak = Rc::downgrade(&app);
     slint::spawn_local(async move {
