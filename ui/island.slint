@@ -178,6 +178,9 @@ export component Island inherits Window {
     in property <int> monitor;
     in property <bool> arabic: true;
     in property <bool> expanded;
+    changed expanded => {
+        if !root.expanded { root.page = 0; }
+    }
     in property <Assistant> assistant;
     in property <bool> motion;
     in property <bool> hovering-file;
@@ -360,6 +363,34 @@ export component Island inherits Window {
                     save(title,when,link) => {root.agenda-save(title,when,link);}
                     clear => {root.agenda-clear();}
                     close => {root.navigate(0);}
+                }
+                if root.page == 3 && !root.hovering-file: Rectangle {
+                    background: pane.card; border-radius: 14*root.unit;
+                    Text {
+                        text: root.arabic ? "حافظة مؤقتة · تُمسح عند مغادرة التبويب" : "Clipboard · cleared when you leave this tab";
+                        height: 36*root.unit; y: 3*root.unit; color: pane.fg;
+                        horizontal-alignment: center; font-size: 13*root.unit;
+                    }
+                    Rectangle {
+                        y: 40*root.unit; height: 64*root.unit; width: parent.width - 32*root.unit;
+                        background: pane.fg.with-alpha(0.07); border-radius: 8*root.unit; clip: true;
+                        clip-input := TextInput {
+                            width: parent.width - 20*root.unit; height: parent.height - 12*root.unit;
+                            color: pane.fg; font-size: 13*root.unit; wrap: word-wrap;
+                            accessible-label: root.arabic ? "نص الحافظة" : "Clipboard text";
+                            horizontal-alignment: root.arabic ? right : left;
+                        }
+                    }
+                    for name[i] in (root.arabic ? ["لصق", "نسخ الكل", "مسح"] : ["Paste", "Copy all", "Clear"]): Action {
+                        x: parent.width/2 + ((root.arabic ? 2 - i : i)*110 - 160)*root.unit; y: 115*root.unit;
+                        width: 100*root.unit; height: 33*root.unit; font: 13*root.unit;
+                        label: name;
+                        activate => {
+                            if i == 0 {clip-input.focus(); clip-input.paste();}
+                            else if i == 1 {clip-input.select-all(); clip-input.copy();}
+                            else {clip-input.text = "";}
+                        }
+                    }
                 }
                 if root.page == 6 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
