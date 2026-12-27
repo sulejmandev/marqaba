@@ -1,6 +1,10 @@
 use crate::{Host, dashboard, displays, instance, settings::Settings};
 use slint::{ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor};
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 pub enum Command {
     Ready,
@@ -17,6 +21,8 @@ struct Desktop {
     settings: Settings,
     allow_migration: bool,
     screens: Vec<displays::Display>,
+    last_inventory: Option<Instant>,
+    mouse: Timer,
     hosts: Vec<Host>,
     visibility: crate::visibility::Controller,
     paused: bool,
@@ -96,6 +102,7 @@ impl Desktop {
     }
 
     fn refresh(&mut self, force: bool) {
+        self.last_inventory = Some(Instant::now());
         let screens = displays::inventory(self.hosts[0].ui.window());
         if screens.is_empty() {
             return;
@@ -105,6 +112,16 @@ impl Desktop {
             return;
         }
         self.screens = screens;
+        if cfg!(windows)
+            && self.screens.len() > 1
+            && self.settings.displays.mode == displays::DisplayMode::FollowMouse
+        {
+            if !self.mouse.running() {
+                self.mouse.restart();
+            }
+        } else {
+            self.mouse.stop();
+        }
         if self
             .settings
             .displays
@@ -208,7 +225,13 @@ impl Desktop {
     }
 
     fn tick(&mut self) {
-        self.refresh(false);
+        // Device enumeration is much costlier than checking visibility and launch requests.
+        if self
+            .last_inventory
+            .is_none_or(|last| last.elapsed() >= Duration::from_secs(3))
+        {
+            self.refresh(false);
+        }
         self.update_visibility();
         let time = crate::clock();
         for host in &self.hosts {
@@ -243,6 +266,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         settings,
         allow_migration,
         screens: Vec::new(),
+        last_inventory: None,
+        mouse: Timer::default(),
         hosts: vec![first],
         visibility: Default::default(),
         paused: false,
@@ -257,11 +282,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             app.borrow_mut().process(message);
         }
     })?;
-    let mouse = Timer::default();
-    let desktop = app.clone();
-    mouse.start(TimerMode::Repeated, Duration::from_millis(180), move || {
-        desktop.borrow_mut().follow_mouse();
-    });
+    let desktop = Rc::downgrade(&app);
+    app.borrow()
+        .mouse
+        .start(TimerMode::Repeated, Duration::from_millis(180), move || {
+            if let Some(desktop) = desktop.upgrade() {
+                desktop.borrow_mut().follow_mouse();
+            }
+        });
+    app.borrow().mouse.stop();
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(750), move || {
         let mut desktop = app.borrow_mut();
