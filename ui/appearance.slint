@@ -149,4 +149,11 @@ export component AppearanceSettings inherits Rectangle {
         value <=> root.appearance.roundness;
         updated => { root.updated(); }
     }
+    PercentField {
+        x: root.second; y: 4 * root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "ظل داخلي" : "Inner shadow";
+        value <=> root.appearance.shadow;
+        updated => { root.updated(); }
+    }
 }

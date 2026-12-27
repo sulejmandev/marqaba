@@ -39,7 +39,14 @@ export component IslandSurface inherits Rectangle {
     private property <color> rim: highlight ? accent : glass ? #ffffff44 : transparent;
     private property <length> rim-width: highlight ? 2px : glass ? 1px : 0px;
 
-    private property <brush> fill-brush: glass ? @linear-gradient(180deg, #54647a.with-alpha(alpha), base) : base;
+    // Keep the shadow inside the contour. An external Slint shadow is clipped
+    // by SetWindowRgn, and padding the HWND would intercept unrelated clicks.
+    private property <float> depth: appearance.shadow / 100;
+    private property <brush> fill-brush: !glass && appearance.shadow == 0 ? base :
+        @linear-gradient(180deg,
+            (glass ? #54647a.with-alpha(alpha) : base) 0%,
+            base 37%, base 76%,
+            tint.darker(depth * 0.65).with-alpha(alpha + (1 - alpha) * depth * 0.55) 100%);
     background: transparent;
 
     if root.notch: Path {
