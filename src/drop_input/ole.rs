@@ -17,9 +17,9 @@ use windows::{
         System::{
             Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, TYMED_HGLOBAL},
             Ole::{
-                CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE,
-                IDropTarget, IDropTarget_Impl, OleInitialize, OleUninitialize, RegisterDragDrop,
-                ReleaseStgMedium, RevokeDragDrop,
+                CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK,
+                DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, OleInitialize, OleUninitialize,
+                RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
             },
             SystemServices::MODIFIERKEYS_FLAGS,
         },
@@ -185,7 +185,7 @@ fn format(id: u16) -> FORMATETC {
 
 fn supported(data: &IDataObject) -> bool {
     // SAFETY: Query format availability only. Rendering can be expensive.
-    unsafe { data.QueryGetData(&format(CF_HDROP.0)) == S_OK }
+    formats().any(|id| unsafe { data.QueryGetData(&format(id)) == S_OK })
 }
 
 struct Medium(STGMEDIUM);
@@ -198,10 +198,29 @@ impl Drop for Medium {
     }
 }
 
+mod rich;
+
+fn formats() -> impl Iterator<Item = u16> {
+    // A single drag can advertise the same item in several representations.
+    [CF_HDROP.0, CF_UNICODETEXT.0]
+        .into_iter()
+        .filter(|id| *id != 0)
+}
+
 fn read_batch(data: &IDataObject) -> Option<Batch> {
-    // SAFETY: The data object is borrowed for this call and FORMATETC is valid.
-    let medium = Medium(unsafe { data.GetData(&format(CF_HDROP.0)) }.ok()?);
-    files(&medium)
+    formats().find_map(|id| {
+        let request = format(id);
+        // SAFETY: The data object is borrowed for this call and FORMATETC is valid.
+        let medium = Medium(unsafe { data.GetData(&request) }.ok()?);
+        if medium.0.tymed != request.tymed {
+            return None;
+        }
+        if id == CF_HDROP.0 {
+            files(&medium)
+        } else {
+            rich::preview(id, &medium)
+        }
+    })
 }
 
 fn files(medium: &Medium) -> Option<Batch> {

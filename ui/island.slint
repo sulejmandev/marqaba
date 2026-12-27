@@ -247,10 +247,10 @@ export component Island inherits Window {
                     horizontal-alignment: center; color: surface.light ? #11141c : #fafafa; font-size: 15*root.u; font-weight: 600;
                     text: root.hovering-file ? (root.arabic ? "أفلت الملف هنا" : "Release to preview")
                         : root.filename != "" ? (root.arabic ? "معاينة الملف" : "File preview")
-                        : (root.arabic ? "اسحب ملفًا إلى الجزيرة" : "Drop a file on the island");
+                        : (root.arabic ? "اسحب ملفًا أو نصًا إلى الجزيرة" : "Drop a file or text here");
                 }
                 Text {
-                    text: root.filename != "" ? root.filename : (root.arabic ? "لعرض اسمه فقط" : "Preview its name only");
+                    text: root.filename != "" ? root.filename : (root.arabic ? "معاينة فقط" : "Preview only");
                     x: 16*root.u; y: 32*root.u; width: parent.width - 32*root.u; height: 22*root.u;
                     color: surface.light ? #393e48 : #bcbdcc; font-size: 13*root.u; horizontal-alignment: center; overflow: elide;
                 }

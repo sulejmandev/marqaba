@@ -10,8 +10,10 @@ pub enum Event {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))] // winit delivers only files on these platforms.
 pub enum Batch {
     Files(Vec<PathBuf>),
+    Text(String),
 }
 
 #[cfg(windows)]

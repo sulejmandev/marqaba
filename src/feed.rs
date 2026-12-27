@@ -121,6 +121,9 @@ impl Feed {
         match event {
             Event::Hover => self.hover(ui, true),
             Event::Cancel => self.hover(ui, false),
+            Event::Dropped(Batch::Text(text)) => {
+                self.preview(ui, if ar { "نص" } else { "Text" }, text)
+            }
             Event::Dropped(Batch::Files(paths)) => {
                 let title = if ar { "ملف" } else { "File" };
                 self.hover(ui, false);

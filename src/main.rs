@@ -192,7 +192,7 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     });
     let weak = ui.as_weak();
     #[cfg(windows)]
-    let registration = Rc::new(RefCell::new(None));
+    let registration = Rc::new(RefCell::new(None::<drop_input::Registration>));
     #[cfg(windows)]
     let active_drop = registration.clone();
     slint::spawn_local(async move {
