@@ -51,7 +51,7 @@ impl Desktop {
         {
             eprintln!("Display preference migration: {e}");
         }
-        let targets = displays::plan(&self.settings, &self.screens, None);
+        let targets = displays::plan(&self.settings, &self.screens, displays::pointer());
         self.layout(&targets);
     }
 
@@ -88,6 +88,26 @@ impl Desktop {
         }
     }
 
+    fn follow_mouse(&mut self) {
+        if self.settings.displays.mode != displays::DisplayMode::FollowMouse
+            || self.screens.len() < 2
+        {
+            return;
+        }
+        let Some(point) = displays::pointer() else {
+            return;
+        };
+        if self
+            .screens
+            .iter()
+            .any(|screen| screen.id == self.hosts[0].display_id && screen.contains(point))
+        {
+            return;
+        }
+        let targets = displays::plan(&self.settings, &self.screens, Some(point));
+        self.layout(&targets);
+    }
+
     fn tick(&mut self) {
         self.refresh(false);
         let time = crate::clock();
@@ -120,6 +140,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             app.borrow_mut().process(message);
         }
     })?;
+    let mouse = Timer::default();
+    let desktop = app.clone();
+    mouse.start(TimerMode::Repeated, Duration::from_millis(180), move || {
+        desktop.borrow_mut().follow_mouse();
+    });
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(750), move || {
         let mut desktop = app.borrow_mut();

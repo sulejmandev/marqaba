@@ -128,7 +128,7 @@ pub struct Display {
 }
 
 impl Display {
-    fn contains(&self, (x, y): (i32, i32)) -> bool {
+    pub fn contains(&self, (x, y): (i32, i32)) -> bool {
         // Compare physical pixels, including desktops left of or above the origin.
         (0..i64::from(self.width)).contains(&(i64::from(x) - i64::from(self.x)))
             && (0..i64::from(self.height)).contains(&(i64::from(y) - i64::from(self.y)))
