@@ -126,6 +126,7 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
             return EventResult::Propagate;
         };
         match event {
+            WindowEvent::Focused(focused) => controller.focus(*focused),
             WindowEvent::CursorEntered { .. } => controller.hover(true),
             WindowEvent::CursorLeft { .. } => controller.hover(false),
             WindowEvent::DroppedFile(path) => {

@@ -75,4 +75,11 @@ export component BehaviorSettings inherits Rectangle {
         milliseconds <=> root.options.close-delay-ms;
         updated => { root.updated(); }
     }
+    SwitchRow {
+        y: 4 * root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "الإغلاق عند النقر خارج الجزيرة" : "Close on outside click";
+         accent: root.accent;
+        checked <=> root.options.close-on-outside;
+        updated => { root.updated(); }
+    }
 }

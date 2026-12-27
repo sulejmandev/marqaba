@@ -22,7 +22,7 @@ impl Default for Behavior {
             hover_delay_ms: 350,
             close_on_leave: false,
             close_delay_ms: 500,
-            close_on_outside: false,
+            close_on_outside: true,
             pinned: false,
             animation_ms: 210,
         }
@@ -119,6 +119,10 @@ impl State {
         };
         Some((action, Duration::from_millis(ms as u64)))
     }
+
+    fn watch_outside(self) -> bool {
+        self.expanded && self.options.close_on_outside
+    }
 }
 
 type Request = dyn Fn(&Island, Action);
@@ -129,6 +133,10 @@ pub struct Controller {
     request: Box<Request>,
     state: Cell<State>,
     delay: Timer,
+    #[cfg(windows)]
+    poll: Timer,
+    #[cfg(windows)]
+    buttons: Cell<u8>,
 }
 
 impl Controller {
@@ -142,6 +150,10 @@ impl Controller {
             request: Box::new(request),
             state: Cell::default(),
             delay: Timer::default(),
+            #[cfg(windows)]
+            poll: Timer::default(),
+            #[cfg(windows)]
+            buttons: Cell::default(),
         });
         this.configure(options);
         this.expanded(ui.get_expanded());
@@ -161,6 +173,16 @@ impl Controller {
         self.update(|state| state.expanded(expanded));
     }
 
+    pub fn focus(self: &Rc<Self>, focused: bool) {
+        if !focused && self.state.get().watch_outside() {
+            // On Windows distinguish a pointer press from switching apps via Alt+Tab.
+            #[cfg(windows)]
+            self.sample_click();
+            #[cfg(not(windows))]
+            self.send(Action::Collapse);
+        }
+    }
+
     fn send(self: &Rc<Self>, action: Action) {
         if let Some(ui) = self.ui.upgrade() {
             (self.request)(&ui, action);
@@ -172,6 +194,21 @@ impl Controller {
         let mut new = old;
         change(&mut new);
         self.state.set(new);
+        #[cfg(windows)]
+        if old.watch_outside() != new.watch_outside() {
+            self.poll.stop();
+            if new.watch_outside() {
+                // Ignore an already held button, including drags across the island.
+                self.buttons.set(win32::buttons());
+                let weak = Rc::downgrade(self);
+                self.poll
+                    .start(TimerMode::Repeated, Duration::from_millis(16), move || {
+                        if let Some(controller) = weak.upgrade() {
+                            controller.sample_click();
+                        }
+                    });
+            }
+        }
         if old.delay() != new.delay() {
             self.delay.stop();
             if let Some((action, duration)) = new.delay() {
@@ -187,6 +224,69 @@ impl Controller {
             }
         }
     }
+
+    #[cfg(windows)]
+    fn sample_click(self: &Rc<Self>) {
+        let down = win32::buttons();
+        let previous = self.buttons.replace(down);
+        if down & !previous != 0
+            && let Some(ui) = self.ui.upgrade()
+            && win32::outside(&ui)
+        {
+            self.send(Action::Collapse);
+        }
+    }
+}
+
+#[cfg(windows)]
+mod win32 {
+    use super::*;
+    use slint::winit_030::{
+        WinitWindowAccessor,
+        winit::raw_window_handle::{HasWindowHandle, RawWindowHandle},
+    };
+    use windows_sys::Win32::{
+        Foundation::{HWND, POINT},
+        UI::{
+            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON},
+            WindowsAndMessaging::{GetCursorPos, IsChild, WindowFromPoint},
+        },
+    };
+
+    pub(super) fn buttons() -> u8 {
+        let mut mask = 0;
+        for (i, key) in [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().enumerate() {
+            // SAFETY: Valid virtual mouse keys. Only the high bit represents current state.
+            if unsafe { GetAsyncKeyState(i32::from(key)) } < 0 {
+                mask |= 1 << i;
+            }
+        }
+        mask
+    }
+
+    pub(super) fn outside(ui: &Island) -> bool {
+        ui.window()
+            .with_winit_window(|window| {
+                let Ok(handle) = window.window_handle() else {
+                    return false;
+                };
+                let RawWindowHandle::Win32(native) = handle.as_raw() else {
+                    return false;
+                };
+                let hwnd = native.hwnd.get() as HWND;
+                // SAFETY: The window handle is borrowed on its UI thread. Hit testing
+                // honors the island's shaped region, including transparent corners.
+                unsafe {
+                    let mut point = POINT::default();
+                    if GetCursorPos(&mut point) == 0 {
+                        return false;
+                    }
+                    let hit = WindowFromPoint(point);
+                    !hit.is_null() && hit != hwnd && IsChild(hwnd, hit) == 0
+                }
+            })
+            .unwrap_or(false)
+    }
 }
 
 #[cfg(test)]
@@ -200,6 +300,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(parsed.animation_ms, 210);
+        assert!(parsed.close_on_outside);
         let ui = BehaviorOptions::from(parsed);
         assert_eq!(ui.hover_delay_ms, 0);
         assert_eq!(ui.close_delay_ms, 3000);
@@ -214,7 +315,9 @@ mod tests {
         state.expanded(true);
         state.hover(false);
         assert_eq!(state.delay(), None);
+        assert!(state.watch_outside());
         state.expanded(false);
+        assert!(!state.watch_outside());
     }
 
     #[test]
@@ -263,6 +366,7 @@ mod tests {
             ..state.options
         });
         state.expanded(true);
+        assert!(!state.watch_outside());
         state.hover(false);
         assert_eq!(state.pending, Some(Action::Collapse));
         state.configure(Behavior::default());
