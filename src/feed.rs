@@ -127,6 +127,11 @@ impl Feed {
             Event::Dropped(Batch::Url(url)) => {
                 self.preview(ui, if ar { "رابط" } else { "Link" }, url)
             }
+            Event::Dropped(Batch::Image { width, height }) => self.preview(
+                ui,
+                if ar { "صورة" } else { "Image" },
+                format!("{width} × {height} px"),
+            ),
             Event::Dropped(Batch::Files(paths)) => {
                 let title = if ar { "ملف" } else { "File" };
                 self.hover(ui, false);

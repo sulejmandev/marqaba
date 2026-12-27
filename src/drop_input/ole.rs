@@ -15,11 +15,11 @@ use windows::{
     Win32::{
         Foundation::{E_POINTER, HWND, POINTL, S_OK},
         System::{
-            Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, TYMED_HGLOBAL},
+            Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, TYMED_GDI, TYMED_HGLOBAL},
             Ole::{
-                CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK,
-                DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, OleInitialize, OleUninitialize,
-                RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
+                CF_BITMAP, CF_DIB, CF_DIBV5, CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY,
+                DROPEFFECT_LINK, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, OleInitialize,
+                OleUninitialize, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
             },
             SystemServices::MODIFIERKEYS_FLAGS,
         },
@@ -178,7 +178,12 @@ fn format(id: u16) -> FORMATETC {
         cfFormat: id,
         dwAspect: DVASPECT_CONTENT.0,
         lindex: -1,
-        tymed: TYMED_HGLOBAL.0 as u32,
+        tymed: if id == CF_BITMAP.0 {
+            TYMED_GDI
+        } else {
+            TYMED_HGLOBAL
+        }
+        .0 as u32,
         ..Default::default()
     }
 }
@@ -202,10 +207,20 @@ mod rich;
 
 fn formats() -> impl Iterator<Item = u16> {
     // A single drag can advertise the same item in several representations.
-    let (url_w, url_a) = rich::registered_formats();
-    [CF_HDROP.0, url_w, url_a, CF_UNICODETEXT.0]
-        .into_iter()
-        .filter(|id| *id != 0)
+    // Prefer real paths and image metadata over an accompanying link or text.
+    let (png, url_w, url_a) = rich::registered_formats();
+    [
+        CF_HDROP.0,
+        png,
+        CF_DIBV5.0,
+        CF_DIB.0,
+        CF_BITMAP.0,
+        url_w,
+        url_a,
+        CF_UNICODETEXT.0,
+    ]
+    .into_iter()
+    .filter(|id| *id != 0)
 }
 
 fn read_batch(data: &IDataObject) -> Option<Batch> {

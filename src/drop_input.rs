@@ -15,6 +15,7 @@ pub enum Batch {
     Files(Vec<PathBuf>),
     Text(String),
     Url(String),
+    Image { width: u32, height: u32 },
 }
 
 #[cfg(windows)]
