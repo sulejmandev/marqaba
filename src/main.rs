@@ -243,7 +243,7 @@ impl Host {
                 {
                     match &event.logical_key {
                         Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
-                        _ if ui.get_expanded() && matches!(ui.get_page(), 3 | 9) => {
+                        _ if ui.get_expanded() && matches!(ui.get_page(), 3 | 7 | 9) => {
                             return EventResult::Propagate;
                         }
                         Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),
