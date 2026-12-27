@@ -148,7 +148,55 @@ export component IslandBar inherits Rectangle {
     }
 }
 
+export component IslandSurface inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> notch;
+    in property <bool> highlight;
+    in property <color> accent;
+    in property <float> alpha;
+    out property <length> content-width: self.width - 2 * shoulder;
+    out property <length> shoulder: notch ? 12 * u : 0px;
+    out property <length> radius: (notch ? 18 : 26) * u;
+    private property <color> ink: #111119.with-alpha(alpha);
+    background: transparent;
+
+    if root.notch: Path {
+        width: parent.width; height: parent.height;
+        property <float> w: self.width / 1px;
+        property <float> h: self.height / 1px;
+        property <float> s: root.shoulder / 1px;
+        property <float> r: root.radius / 1px;
+        fill: root.ink;
+        stroke: root.highlight ? root.accent : transparent;
+        stroke-width: root.highlight ? 2px : 0px;
+        MoveTo { x: 0; y: 0; }
+        LineTo { x: w; y: 0; }
+        ArcTo { x: w - s; y: s; radius-x: s; radius-y: s; }
+        LineTo { x: w - s; y: h - r; }
+        ArcTo { x: w - s - r; y: h; radius-x: r; radius-y: r; sweep: true; }
+        LineTo { x: s + r; y: h; }
+        ArcTo { x: s; y: h - r; radius-x: r; radius-y: r; sweep: true; }
+        LineTo { x: s; y: s; }
+        ArcTo { x: 0; y: 0; radius-x: s; radius-y: s; }
+        Close {}
+    }
+    Rectangle {
+        x: root.shoulder; y: 0;
+        width: root.content-width;
+        height: parent.height;
+        border-radius: root.notch ? 0px : root.radius;
+        background: root.notch ? transparent : root.ink;
+        border-color: root.accent;
+        border-width: root.highlight && !root.notch ? 2px : 0px;
+        clip: true;
+        @children
+    }
+}
+
 export component Island inherits Window {
+    in property <bool> notch;
+    out property <length> shoulder: surface.shoulder;
+    out property <length> radius: surface.radius;
     in property <length> u: 1px;
     in property <int> gap;
     in property <int> position-index;
@@ -177,25 +225,22 @@ export component Island inherits Window {
     preferred-height: 54px;
     min-width: 1px;
     min-height: 1px;
-    Rectangle {
+    surface := IslandSurface {
         width: parent.width; height: parent.height;
-        border-radius: 26*root.u;
-        background: #111119.with-alpha(root.alpha);
-        border-color: root.accent;
-        border-width: root.hovering-file ? 2px : 0px;
-        clip: true;
+        notch: root.notch; u: root.u; alpha: root.alpha;
+        highlight: root.hovering-file; accent: root.accent;
         bar := IslandBar {
-            y: 0; width: parent.width; u: root.u;
+            y: 0; width: surface.content-width; u: root.u;
             accent: root.accent; assistant: root.assistant; motion: root.motion;
             clock: root.clock; arabic: root.arabic; expanded: root.expanded;
         }
         TouchArea {
-            width: parent.width; y: 0; height: 54*root.u;
+            width: surface.content-width; y: 0; height: 54*root.u;
             mouse-cursor: pointer;
             clicked => { root.toggle(); }
         }
         if root.progress > 0.1: Rectangle {
-            y: 55*root.u; x: 16*root.u; width: parent.width - 32*root.u; height: 121*root.u;
+            y: 55*root.u; x: 16*root.u; width: surface.content-width - 32*root.u; height: 121*root.u;
             opacity: root.progress;
             background: transparent;
             Rectangle {

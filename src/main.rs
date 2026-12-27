@@ -38,6 +38,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_assistant(settings.assistant);
     ui.set_motion(settings.motion);
     ui.set_gap(settings.gap);
+    ui.set_notch(settings.notch);
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);
 }

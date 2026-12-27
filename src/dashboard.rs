@@ -50,6 +50,7 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_transparency(value.transparency);
     ui.set_position_index(value.position);
     ui.set_gap(value.gap);
+    ui.set_notch(value.notch);
     ui.set_monitor_number(value.monitor as i32 + 1);
     ui.set_accent(value.color());
     ui.set_assistant(value.assistant);
@@ -67,6 +68,7 @@ fn publish(ui: &Dashboard) {
         size: ui.get_size_pct(),
         transparency: ui.get_transparency(),
         gap: ui.get_gap(),
+        notch: ui.get_notch(),
         monitor: (ui.get_monitor_number() - 1).max(0) as usize,
         accent: ui.get_accent().as_argb_encoded() & 0xffffff,
     };

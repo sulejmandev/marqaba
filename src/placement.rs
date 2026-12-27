@@ -17,12 +17,18 @@ pub fn place(ui: &Island) {
         let unit = ui.get_u() * scale;
         let progress = ui.get_progress();
         let collapsed = ui.get_compact_width() * scale;
-        let width = (collapsed + (368.0 * unit - collapsed) * progress).round() as u32;
+        let outline = Outline {
+            shoulder: (ui.get_shoulder() * scale).round() as i32,
+            radius: (ui.get_radius() * scale).round() as i32,
+        };
+        let width = (collapsed + (368.0 * unit - collapsed) * progress).round() as u32
+            + 2 * outline.shoulder as u32;
         let height = ((54.0 + 134.0 * progress) * unit).round() as u32;
         let (left, top) = if let Some(m) = monitor {
             let origin = m.position();
             let space = (m.size().width as i32 - width as i32).max(0);
-            let inset = (16.0 * scale).round() as i32;
+            let inset = ((16.0 * scale).round() as i32 - outline.shoulder).max(0);
+            let top_offset = if ui.get_notch() { 0 } else { ui.get_gap() };
             let dx = match ui.get_position_index() {
                 0 => inset.min(space),
                 2 => (space - inset).max(0),
@@ -30,7 +36,7 @@ pub fn place(ui: &Island) {
             };
             (
                 origin.x + dx,
-                origin.y + (ui.get_gap() as f32 * scale).round() as i32,
+                origin.y + (top_offset as f32 * scale).round() as i32,
             )
         } else {
             (0, 0)
@@ -43,19 +49,18 @@ pub fn place(ui: &Island) {
             ui.window().set_size(size);
             ui.window().request_redraw();
         }
-        resize(
-            window,
-            left,
-            top,
-            width,
-            height,
-            (52.0 * unit).round() as i32,
-        );
+        resize(window, left, top, width, height, outline);
     });
 }
 
+struct Outline {
+    shoulder: i32,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    radius: i32,
+}
+
 #[cfg(not(windows))]
-fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, _diameter: i32) {
+fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, _outline: Outline) {
     use slint::winit_030::winit::dpi::{PhysicalPosition, PhysicalSize};
     let size = PhysicalSize::new(w, h);
     if window.inner_size() != size {
@@ -74,11 +79,13 @@ use win32::resize;
 
 #[cfg(windows)]
 mod win32 {
-    use super::Window;
+    use super::{Outline, Window};
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn},
+        Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+        Graphics::Gdi::{
+            CreatePolygonRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, WINDING,
+        },
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
@@ -152,7 +159,36 @@ mod win32 {
         }
     }
 
-    pub(super) fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, diameter: i32) {
+    // Match the two concave shoulders and rounded base of IslandSurface so
+    // clicks outside the painted notch reach the window underneath it.
+    fn notch_outline(width: i32, height: i32, shape: &Outline) -> Vec<POINT> {
+        let s = shape.shoulder;
+        let r = shape.radius;
+        let mut points = Vec::with_capacity(52);
+        for i in 0..=12 {
+            let (sin, cos) = (std::f64::consts::FRAC_PI_2 * f64::from(i) / 12.0).sin_cos();
+            points.push(POINT {
+                x: (f64::from(s) * sin).round() as i32,
+                y: s - (f64::from(s) * cos).round() as i32,
+            });
+        }
+        for i in 0..=12 {
+            let (sin, cos) = (std::f64::consts::FRAC_PI_2 * f64::from(i) / 12.0).sin_cos();
+            points.push(POINT {
+                x: s + r - (f64::from(r) * cos).round() as i32,
+                y: height - r + (f64::from(r) * sin).round() as i32,
+            });
+        }
+        for i in (0..points.len()).rev() {
+            points.push(POINT {
+                x: width - points[i].x,
+                y: points[i].y,
+            });
+        }
+        points
+    }
+
+    pub(super) fn resize(window: &Window, x: i32, y: i32, w: u32, h: u32, shape: Outline) {
         let Some(hwnd) = hwnd(window) else { return };
         // SAFETY: The borrowed window is live on its UI thread. Windows owns the
         // region only after a successful SetWindowRgn.
@@ -166,7 +202,13 @@ mod win32 {
                 h as i32,
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
-            let region = CreateRoundRectRgn(0, 0, w as i32 + 1, h as i32 + 1, diameter, diameter);
+            let region = if shape.shoulder > 0 {
+                let points = notch_outline(w as i32, h as i32, &shape);
+                CreatePolygonRgn(points.as_ptr(), points.len() as i32, WINDING)
+            } else {
+                let diameter = 2 * shape.radius;
+                CreateRoundRectRgn(0, 0, w as i32 + 1, h as i32 + 1, diameter, diameter)
+            };
             if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
                 DeleteObject(region);
             }

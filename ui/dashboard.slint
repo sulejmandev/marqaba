@@ -1,4 +1,4 @@
-import { Assistant, Companion, IslandBar, MarqabaMark } from "island.slint";
+import { Assistant, Companion, IslandBar, IslandSurface, MarqabaMark } from "island.slint";
 
 component ControlButton inherits Rectangle {
     in property <string> label;
@@ -167,6 +167,40 @@ component ColorField inherits Rectangle {
     }
 }
 
+component ShapePicker inherits Rectangle {
+    in property <bool> arabic;
+    in-out property <bool> notch;
+    callback updated;
+    width: 238px; height: 35px;
+    background: #141414; border-color: #333; border-width: 1px; border-radius: 7px;
+    for name[i] in [root.arabic ? "عائمة" : "Floating", root.arabic ? "ملتصقة" : "Notch"]: Rectangle {
+        property <bool> active: root.notch == (i == 1);
+        width: (parent.width - 6px) / 2; height: parent.height - 6px;
+        x: 3px + (root.arabic ? 1 - i : i)*self.width;
+        border-radius: 5px;
+        background: active ? #303030 : hit.has-hover ? #212121 : transparent;
+        Path {
+            x: root.arabic ? parent.width - 35px : 16px;
+            y: (parent.height - self.height)/2;
+            width: 18px; height: 12px;
+            stroke: active ? #f5f5f5 : #a4a4a4; stroke-width: 1.4px;
+            commands: i==0 ? "M0 0H20 M6 5 H14 A3 3 0 0 1 14 11 H6 A3 3 0 0 1 6 5Z"
+                : "M0 0H20 M3 0Q5 0 5 2V4Q5 7 8 7H12Q15 7 15 4V2Q15 0 17 0 M3 12H17";
+        }
+        Text {
+            x: root.arabic ? 0px : 27px; width: parent.width - 27px;
+            vertical-alignment: center; horizontal-alignment: center;
+            text: name; font-size: 13px; font-weight: 500;
+            color: active ? #f5f5f5 : #aaa;
+        }
+        hit := TouchArea {
+            accessible-role: button; accessible-label: name;
+            mouse-cursor: pointer;
+            clicked => { root.notch = i == 1; root.updated(); }
+        }
+    }
+}
+
 component Alignment inherits Rectangle {
     in property <bool> arabic;
     in-out property <int> selected;
@@ -267,6 +301,7 @@ export component Dashboard inherits Window {
     in-out property <int> size-pct: 100;
     in-out property <int> transparency: 8;
     in-out property <int> gap: 12;
+    in-out property <bool> notch;
     in-out property <int> position-index: 1;
     in-out property <color> accent: #ff7428;
     in-out property <string> hex;
@@ -371,7 +406,11 @@ export component Dashboard inherits Window {
                 arabic: root.arabic; selected <=> root.position-index; updated => {root.updated();}
             }
         }
-        RangeSetting {
+        ShapePicker {
+            y: 232px; x: root.arabic ? 0 : parent.width - self.width;
+            arabic: root.arabic; notch <=> root.notch; updated => {root.updated();}
+        }
+        if !root.notch: RangeSetting {
             y: 322px; arabic: root.arabic; label: root.arabic ? "المسافة من الأعلى" : "Top offset";
             suffix: " px"; low: 0; high: 72; accent: root.accent;
             value <=> root.gap; updated => {root.updated();}
@@ -418,15 +457,14 @@ export component Dashboard inherits Window {
                 y: 14px + j*32px; height: 1px;
                 background: root.light-preview ? #00000009 : #ffffff08;
             }
-            Rectangle {
-                property <length> unit: root.size-pct / 100 * 0.92px;
-                y: root.gap * 0.92px;
+            preview-island := IslandSurface {
+                u: root.size-pct / 100 * 0.92px;
+                notch: root.notch; alpha: 1 - root.transparency / 100;
+                y: root.notch ? 0px : root.gap * 0.92px;
                 x: 12px + root.position-index * (parent.width - self.width - 24px) / 2;
-                width: preview-bar.compact-width; height: 54 * unit;
-                border-radius: 26 * unit;
-                background: #111119.with-alpha(1 - root.transparency / 100);
+                width: preview-bar.compact-width + 2 * self.shoulder; height: 54 * self.u;
                 preview-bar := IslandBar {
-                    width: parent.width; u: parent.unit;
+                    width: preview-island.content-width; u: preview-island.u;
                     assistant: root.assistant; motion: root.motion;
                     accent: root.accent; clock: root.clock; arabic: root.arabic;
                 }
@@ -434,7 +472,7 @@ export component Dashboard inherits Window {
         }
         Text {
             x: 80px; y: 0; width: parent.width - 160px; height: 28px;
-            text: round(preview-bar.compact-width / 0.92px) + " × " + round(54*root.size-pct/100) + " px";
+            text: round(preview-island.width / 0.92px) + " × " + round(54*root.size-pct/100) + " px";
             color: #b5b6bb;
             horizontal-alignment: center; vertical-alignment: center;
             font-size: 12px; font-weight: 500;
