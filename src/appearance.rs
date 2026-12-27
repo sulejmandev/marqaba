@@ -2,6 +2,7 @@
 //! so existing settings files and the dashboard keep their original values.
 use crate::{Material, SurfaceStyle};
 use serde::{Deserialize, Serialize};
+use slint::winit_030::winit::window::Window;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -65,6 +66,23 @@ impl From<SurfaceStyle> for Appearance {
         value.normalize();
         value
     }
+}
+
+/// Request background acrylic on Windows 11 22H2+. DWM may ignore the
+/// request, e.g. with transparency effects disabled. Slint always paints
+/// the selected fill independently. Do not change the region or frame.
+pub fn apply_backdrop(window: &Window, blur: bool) {
+    #[cfg(windows)]
+    {
+        use slint::winit_030::winit::platform::windows::{BackdropType, WindowExtWindows};
+        window.set_system_backdrop(if blur {
+            BackdropType::TransientWindow
+        } else {
+            BackdropType::None
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (window, blur);
 }
 
 #[cfg(test)]

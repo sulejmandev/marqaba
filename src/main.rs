@@ -57,6 +57,8 @@ fn configure(ui: &Island, settings: &Settings) {
 fn apply(ui: &Island, settings: Settings) {
     configure(ui, &settings);
     placement::refresh_outline(ui);
+    ui.window()
+        .with_winit_window(|window| appearance::apply_backdrop(window, settings.appearance.blur));
 }
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
@@ -194,6 +196,7 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
         {
             #[cfg(windows)]
             placement::install_borderless_frame(&_window);
+            appearance::apply_backdrop(&_window, ui.get_appearance().blur);
             placement::place(&ui);
         }
     })?;

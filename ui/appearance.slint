@@ -1,4 +1,4 @@
-import { Choice, ColorField, Label, RangeControl, ShapePicker } from "controls.slint";
+import { Choice, ColorField, Label, MotionToggle, RangeControl, ShapePicker } from "controls.slint";
 import { Material, SurfaceStyle } from "surface.slint";
 
 component Field inherits Rectangle {
@@ -114,6 +114,19 @@ export component AppearanceSettings inherits Rectangle {
             }
         }
     }
+    blur-row := Field {
+        x: root.second; y: root.step; width: root.column; height: root.step;
+        arabic: root.arabic;
+        label-width: root.column - 42px;
+        label: root.arabic ? "تمويه ما وراء الجزيرة" : "Backdrop blur";
+        hint: "Windows 11 22H2+";
+        MotionToggle {
+            x: root.arabic ? 0 : blur-row.control-width - self.width;
+            accent: root.accent; motion <=> root.appearance.blur;
+            updated => { root.updated(); }
+        }
+    }
+
     PercentField {
         x: root.first; y: 2 * root.step; width: root.column; height: root.step;
         arabic: root.arabic; accent: root.accent;
