@@ -1,3 +1,4 @@
+import { Overview } from "overview.slint";
 import { NotificationOptions, NotificationSettings } from "notifications.slint";
 import { LayoutEditor, IslandLayoutView } from "island-layout.slint";
 import { HotkeySettings, HotkeyOptions } from "hotkeys.slint";
@@ -21,22 +22,6 @@ component Information inherits SettingRow {
     }
 }
 
-component EditRow inherits SettingRow {
-    in property <string> detail;
-    callback edit;
-    Label {
-        x: root.arabic ? 78px : 0;
-        width: root.control-width - 78px;
-        arabic: root.arabic; text: root.detail;
-        wrap: word-wrap;
-    }
-    Button {
-        x: root.arabic ? 0 : root.control-width - self.width;
-        label: root.arabic ? "تعديل" : "Edit";
-        activate => { root.edit(); }
-    }
-}
-
 export component Dashboard inherits Window {
     title: root.arabic ? "مرقبة — لوحة التحكم" : "Marqaba — Dashboard";
     icon: @image-url("../assets/marqaba.png");
@@ -54,6 +39,9 @@ export component Dashboard inherits Window {
     callback change-startup(bool);
     in-out property <NotificationOptions> notifications;
     callback test-notification;
+    in property <string> overview-ram;
+    in property <string> overview-cpu;
+    callback sample-overview;
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -251,16 +239,15 @@ export component Dashboard inherits Window {
                 options <=> root.behavior; arabic: root.arabic; accent: root.accent;
                 updated => {root.updated();}
             }
-            if root.page == Page.overview: Rectangle {
-                for item[i] in [
-                    { name: root.arabic ? "الجزيرة" : "Island", detail: root.shape-name, destination: Page.island },
-                    { name: root.arabic ? "الشاشة" : "Display", detail: root.screen-name + "   ·   " + root.resolution, destination: Page.displays },
-                    { name: root.arabic ? "لغة الواجهة" : "Language", detail: root.arabic ? "العربية" : "English", destination: Page.settings }
-                ]: EditRow {
-                    y: body.step*i; height: body.step;
-                    label: item.name; detail: item.detail; arabic: root.arabic;
-                    edit => { root.page = item.destination; root.tab = IslandTab.appearance; }
-                }
+            if root.page == Page.overview: Overview {
+                width: rows.width; height: rows.height - 12px;
+                arabic: root.arabic; accent: root.accent; version: root.version;
+                monitors: root.monitor-count; paused: root.paused;
+                ram: root.overview-ram; cpu: root.overview-cpu;
+                sample => {root.sample-overview();}
+                open-island => {root.page = Page.island; root.tab = IslandTab.appearance;}
+                open-displays => {root.page = Page.displays;}
+                pause(minutes) => {root.pause(minutes);}
             }
             if root.page == Page.layout: LayoutEditor {
                 width: rows.width; height: rows.height;
@@ -339,7 +326,7 @@ export component Dashboard inherits Window {
             }
 
             preview := Rectangle {
-                visible: (root.page == Page.island && root.tab != IslandTab.behavior) || root.page == Page.overview;
+                visible: root.page == Page.island && root.tab != IslandTab.behavior;
                 y: root.page != Page.island || root.tab == IslandTab.placement ? 3*body.step :
                     root.tab == IslandTab.appearance ? rows.appearance-height : 92px + body.step;
                 width: parent.width; height: 184px;

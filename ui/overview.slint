@@ -1,0 +1,156 @@
+import { Button, Icon, Label, SettingRow } from "controls.slint";
+
+component Metric inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> glyph;
+    in property <string> title;
+    in property <string> value;
+    in property <string> detail;
+    private property <bool> pending: value == "…";
+    private property <length> inset: self.width < 330px ? 16px : 20px;
+    background: #1e1e1e;
+    border-width: 1px; border-color: #333; border-radius: 8px;
+
+    Icon {
+        x: root.arabic ? parent.width - root.inset - self.width : root.inset;
+        y: root.inset; width: 20px; height: 20px;
+        glyph: root.glyph; ink: root.accent;
+    }
+    Label {
+        x: root.inset + (root.arabic ? 0px : 29px);
+        y: root.inset - 1px; width: parent.width - 2 * root.inset - 29px; height: 22px;
+        arabic: root.arabic; font-weight: 550; text: root.title;
+    }
+    Label {
+        x: root.inset; width: parent.width - 2 * root.inset; height: 42px;
+        y: (parent.height - self.height) / 2 + 2px;
+        arabic: root.arabic; font-weight: 600;
+        font-size: root.value == "" || root.pending ? 18px : 28px;
+        color: root.value == "" || root.pending ? #bdbdbd : #fafafa;
+        text: root.value == "" ? (root.arabic ? "غير متاح" : "Unavailable")
+            : root.pending ? (root.arabic ? "جارٍ القياس…" : "Measuring…") : root.value;
+    }
+    Label {
+        x: root.inset; y: parent.height - self.height - root.inset + 2px;
+        width: parent.width - 2 * root.inset; height: 21px;
+        arabic: root.arabic; font-size: 13px; color: #acacac; text: root.detail;
+    }
+}
+
+export component Overview inherits Rectangle {
+    in property <bool> arabic;
+    in property <bool> paused;
+    in property <color> accent;
+    in property <string> ram;
+    in property <string> cpu;
+    in property <string> version;
+    in property <int> monitors;
+    callback sample();
+    callback open-island();
+    callback open-displays();
+    callback pause(int);
+
+    background: transparent;
+    min-width: 610px; min-height: 444px;
+    private property <length> extra: clamp(self.height - 444px, 0px, 120px);
+    private property <length> step: 74px + extra / 5;
+    private property <length> card-width: (self.width - 14px) / 2;
+    private property <length> card-height: 128px + extra / 4;
+    private property <length> card-top: status.height + 52px + extra / 10;
+    private property <length> actions-top: card-top + card-height + 14px + extra / 10;
+
+    // Dashboard creates this component conditionally. Leaving the page drops the timer.
+    init => { root.sample(); }
+    Timer {
+        running: true; interval: 2s;
+        triggered => { root.sample(); }
+    }
+
+    status := Rectangle {
+        x: 0; y: 0; width: parent.width; height: 80px + root.extra / 8;
+        background: transparent;
+        private property <color> state-color: root.paused ? #ffc174 : #75d8ac;
+        Rectangle {
+            x: root.arabic ? parent.width - self.width : 0;
+            y: (parent.height - self.height) / 2 - 12px;
+            width: 18px; height: 18px; border-radius: 9px;
+            background: status.state-color.with-alpha(0.14);
+            Rectangle {
+                width: 8px; height: 8px; border-radius: 4px;
+                background: status.state-color;
+            }
+        }
+        Label {
+            x: root.arabic ? parent.width - self.width - 27px : 27px;
+            y: parent.height / 2 - 25px; width: parent.width / 2; height: 26px;
+            arabic: root.arabic; font-weight: 600; font-size: 17px;
+            text: root.paused ? (root.arabic ? "الجزيرة متوقفة مؤقتًا" : "Island paused")
+                : (root.arabic ? "الجزيرة نشطة" : "Island active");
+        }
+        Label {
+            x: root.arabic ? parent.width - self.width - 27px : 27px;
+            y: parent.height / 2 + 3px; width: parent.width / 2; height: 21px;
+            arabic: root.arabic; font-size: 13px; color: #aaa;
+            text: (root.arabic ? "مرقبة  ·  الإصدار " : "Marqaba  ·  Version ") + root.version;
+        }
+        Button {
+            x: root.arabic ? 0 : parent.width - self.width;
+            arabic: root.arabic; primary: true;
+            label: root.paused ? (root.arabic ? "استئناف" : "Resume")
+                : (root.arabic ? "إيقاف لمدة ١٥ دقيقة" : "Pause for 15 min");
+            glyph: root.paused ? "M7 4L20 12L7 20Z" : "M6 5H9V19H6Z M15 5H18V19H15Z";
+            activate => { root.pause(root.paused ? 0 : 15); }
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: #2e2e2e; }
+    }
+
+    Label {
+        x: 0; y: status.height; width: parent.width; height: root.card-top - self.y;
+        arabic: root.arabic; font-weight: 600;
+        text: root.arabic ? "استهلاك مرقبة للموارد" : "Marqaba resource usage";
+    }
+    Label {
+        x: 0; y: status.height; width: parent.width; height: root.card-top - self.y;
+        arabic: !root.arabic; font-size: 13px; color: #aaa;
+        text: root.arabic ? "الجزيرة ولوحة التحكم  ·  كل ثانيتين" : "Island and dashboard  ·  Every 2 seconds";
+    }
+    Metric {
+        x: root.arabic ? parent.width - self.width : 0; y: root.card-top;
+        width: root.card-width; height: root.card-height;
+        arabic: root.arabic; accent: root.accent; value: root.ram;
+        glyph: "M2 6H22V16H2Z M6 9V13 M10 9V13 M14 9V13 M18 9V13 M5 16V19 M9 16V19 M15 16V19 M19 16V19";
+        title: root.arabic ? "الذاكرة (RAM)" : "Memory (RAM)";
+        detail: root.arabic ? "مجموع الذاكرة المقيمة" : "Combined resident memory";
+    }
+    Metric {
+        x: root.arabic ? 0 : parent.width - self.width; y: root.card-top;
+        width: root.card-width; height: root.card-height;
+        arabic: root.arabic; accent: root.accent; value: root.cpu;
+        glyph: "M5 5H19V19H5Z M9 9H15V15H9Z M9 2V5 M15 2V5 M9 19V22 M15 19V22 M2 9H5 M2 15H5 M19 9H22 M19 15H22";
+        title: root.arabic ? "المعالج (CPU)" : "Processor (CPU)";
+        detail: root.arabic ? "نسبة من قدرة المعالج المتاحة" : "Share of available CPU capacity";
+    }
+
+    island := SettingRow {
+        y: root.actions-top; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "إعدادات الجزيرة" : "Island settings";
+        hint: root.arabic ? "المظهر والموضع والسلوك." : "Appearance, placement and behavior.";
+        Button {
+            x: root.arabic ? 0 : island.control-width - self.width;
+            arabic: root.arabic; label: root.arabic ? "تخصيص الجزيرة" : "Customize island";
+            activate => { root.open-island(); }
+        }
+    }
+    displays := SettingRow {
+        y: root.actions-top + root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "الشاشات" : "Displays";
+        hint: root.monitors == 0 ? (root.arabic ? "لا توجد شاشات متصلة." : "No displays connected.")
+            : (root.arabic ? "عدد الشاشات المتصلة: " : "Connected displays: ") + root.monitors;
+        Button {
+            x: root.arabic ? 0 : displays.control-width - self.width;
+            arabic: root.arabic; label: root.arabic ? "إدارة الشاشات" : "Manage displays";
+            activate => { root.open-displays(); }
+        }
+    }
+}

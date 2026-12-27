@@ -26,6 +26,7 @@ mod instance;
 mod island_layout;
 mod media;
 mod notifications;
+mod overview;
 mod placement;
 mod power;
 mod settings;

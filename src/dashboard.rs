@@ -38,6 +38,7 @@ impl Panel {
         }
         let mut child = Command::new(std::env::current_exe()?)
             .arg("--dashboard")
+            .arg(std::process::id().to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
@@ -188,6 +189,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
     crate::hotkeys::bind(&ui);
+    let parent_pid = std::env::args()
+        .nth(2)
+        .and_then(|id| id.parse().ok())
+        .unwrap_or_default();
+    crate::overview::bind(&ui, parent_pid);
     let startup = crate::startup::enabled();
     ui.set_startup_available(startup.is_ok());
     ui.set_startup(startup.unwrap_or(false));
