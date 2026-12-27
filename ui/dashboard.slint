@@ -1,3 +1,4 @@
+import { SettingsSearch, SearchResult } from "search.slint";
 import { BackupSettings } from "backup.slint";
 import { PerformanceSettings } from "performance.slint";
 import { ThemeList, ThemeSettings } from "themes.slint";
@@ -56,6 +57,25 @@ export component Dashboard inherits Window {
     in property <bool> backup-failed;
     callback export-file;
     callback import-file;
+    in property <[SearchResult]> search-results;
+    private property <int> focus-request;
+    callback search-settings(string);
+    callback show-search;
+    show-search => {root.page = Page.search; root.focus-request += 1;}
+    function open-result(id: string) {
+        if id == "island" || id == "placement" || id == "assistant" || id == "behavior" {
+            root.tab = id == "placement" ? IslandTab.placement : id == "assistant" ?
+                IslandTab.assistant : id == "behavior" ? IslandTab.behavior : IslandTab.appearance;
+            root.page = Page.island;
+        } else {
+            root.page = id == "overview" ? Page.overview : id == "layout" ? Page.layout :
+                id == "displays" ? Page.displays : id == "visibility" ? Page.visibility :
+                id == "shortcuts" ? Page.shortcuts : id == "about" ? Page.about :
+                id == "preview" ? Page.preview : id == "themes" ? Page.themes :
+                id == "notifications" ? Page.notifications : id == "backup" ? Page.backup :
+                id == "performance" ? Page.performance : Page.settings;
+        }
+    }
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -102,6 +122,7 @@ export component Dashboard inherits Window {
         page == Page.themes ? (arabic ? "الثيمات" : "Themes") :
         page == Page.performance ? (arabic ? "الأداء" : "Performance") :
         page == Page.backup ? (arabic ? "النسخ والاستعادة" : "Backup & restore") :
+        page == Page.search ? (arabic ? "البحث في الإعدادات" : "Search settings") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -329,6 +350,13 @@ export component Dashboard inherits Window {
                 status: root.backup-status; failed: root.backup-failed;
                 export-file => {root.export-file();}
                 import-file => {root.import-file();}
+            }
+            if root.page == Page.search: SettingsSearch {
+                width: rows.width; height: rows.height;
+                arabic: root.arabic; accent: root.accent;
+                results: root.search-results; focus-request: root.focus-request;
+                search(q) => {root.search-settings(q);}
+                navigate(id) => {root.open-result(id);}
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {

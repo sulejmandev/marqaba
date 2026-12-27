@@ -11,6 +11,7 @@ slint::slint! {
     export { HotkeyOptions } from "ui/hotkeys.slint";
     export { NotificationOptions } from "ui/notifications.slint";
     export { ThemeEntry, ThemeList } from "ui/themes.slint";
+    export { SearchResult } from "ui/search.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -32,6 +33,7 @@ mod overview;
 mod performance;
 mod placement;
 mod power;
+mod search;
 mod settings;
 mod startup;
 mod themes;

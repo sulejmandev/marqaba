@@ -1,0 +1,171 @@
+import { Icon, Label } from "controls.slint";
+
+export struct SearchResult {
+    destination: string,
+    title-en: string,
+    title-ar: string,
+    hint-en: string,
+    hint-ar: string,
+}
+
+export component SettingsSearch inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <[SearchResult]> results;
+    in property <int> focus-request;
+    callback search(string);
+    callback navigate(string);
+
+    min-width: 610px; min-height: 444px;
+    background: transparent;
+    private property <int> selected: 0;
+    private property <length> step: 58px;
+    private property <string> prompt: arabic ? "ابحث في الإعدادات" : "Search settings";
+
+    function refresh() {
+        root.selected = 0;
+        list.content-y = 0px;
+        root.search(input.text);
+    }
+    function focus-search() {
+        input.focus();
+        input.select-all();
+    }
+    init => { root.refresh(); root.focus-search(); }
+    changed focus-request => { root.focus-search(); }
+
+    function move-selection(delta: int) {
+        if root.results.length == 0 { return; }
+        root.selected = clamp(root.selected + delta, 0, root.results.length - 1);
+        list.content-y = clamp(list.content-y,
+            -root.selected * root.step, list.height - (root.selected + 1) * root.step);
+    }
+
+    field := Rectangle {
+        x: 0; y: 0; width: parent.width; height: 44px;
+        border-radius: 8px;
+        background: #202020;
+        border-width: 1px; border-color: input.has-focus ? root.accent : #404040;
+        Icon {
+            x: root.arabic ? parent.width - 32px : 14px; y: 13px;
+            ink: input.has-focus ? #ededed : #a8a8a8;
+            glyph: "M17.5 10.5A7 7 0 1 1 3.5 10.5A7 7 0 1 1 17.5 10.5 M15.5 15.5L21 21";
+        }
+        if input.text == "": Label {
+            x: 43px; width: parent.width - 86px; height: parent.height;
+            arabic: root.arabic; text: root.prompt; color: #a5a5a5;
+        }
+        input := TextInput {
+            x: 43px; y: 0; width: parent.width - 86px; height: parent.height;
+            accessible-label: root.prompt;
+            color: #f4f4f4; font-size: 14px; single-line: true;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center;
+            edited => { root.refresh(); }
+            key-pressed(event) => {
+                if event.text == Key.DownArrow { root.move-selection(1); return accept; }
+                if event.text == Key.UpArrow { root.move-selection(-1); return accept; }
+                return reject;
+            }
+            accepted => {
+                if root.selected < root.results.length {
+                    root.navigate(root.results[root.selected].destination);
+                }
+            }
+        }
+        if input.text != "": Rectangle {
+            x: root.arabic ? 7px : parent.width - 37px; y: 7px;
+            width: 30px; height: 30px; border-radius: 5px;
+            background: clear.has-hover ? #353535 : transparent;
+            Icon {
+                x: 6px; y: 6px; ink: #ccc;
+                glyph: "M6 6L18 18 M6 18L18 6";
+            }
+            clear := TouchArea {
+                accessible-role: button; accessible-label: root.arabic ? "مسح البحث" : "Clear search";
+                mouse-cursor: pointer;
+                clicked => { input.text = ""; root.refresh(); input.focus(); }
+            }
+        }
+    }
+
+    Label {
+        x: 2px; y: field.height; height: 42px; width: parent.width - 4px;
+        arabic: root.arabic;
+        color: #ccc; font-size: 13px; font-weight: 600;
+        text: (input.text == "" ? (root.arabic ? "كل الإعدادات" : "All settings")
+                                : (root.arabic ? "نتائج البحث" : "Results"))
+            + "  ·  " + root.results.length;
+    }
+    if root.results.length > 0: Label {
+        x: 2px; y: field.height; height: 42px; width: parent.width - 4px;
+        arabic: !root.arabic; color: #aaa; font-size: 12px;
+        text: root.arabic ? "↑ ↓ للتنقّل   ·   Enter للفتح" : "↑ ↓ to select   ·   Enter to open";
+    }
+
+    list := Flickable {
+        x: 0; y: 86px; width: parent.width; height: parent.height - self.y - 10px;
+        content-width: self.width;
+        content-height: max(self.height, root.results.length * root.step);
+        for item[i] in root.results: Rectangle {
+            private property <bool> active: root.selected == i;
+            x: root.arabic ? 9px : 0px; y: i * root.step;
+            width: list.width - 9px; height: root.step - 3px;
+            border-radius: 7px;
+            background: hit.pressed ? #383838 : self.active ? #2b2b2b : hit.has-hover ? #232323 : transparent;
+            if self.active: Rectangle {
+                x: root.arabic ? parent.width - 4px : 1px; y: 12px;
+                width: 3px; height: parent.height - 24px;
+                border-radius: 1.5px; background: root.accent;
+            }
+            title := Label {
+                x: root.arabic ? 42px : 16px; y: 6px;
+                width: parent.width - 58px; height: 22px;
+                arabic: root.arabic; text: root.arabic ? item.title-ar : item.title-en;
+                font-weight: 600; overflow: elide;
+            }
+            detail := Label {
+                x: title.x; y: 28px; width: title.width; height: 20px;
+                arabic: root.arabic; text: root.arabic ? item.hint-ar : item.hint-en;
+                color: #b3b3b3; font-size: 13px; overflow: elide;
+            }
+            Icon {
+                x: root.arabic ? 12px : parent.width - 30px;
+                y: (parent.height - self.height) / 2;
+                glyph: root.arabic ? "M15 5L8 12L15 19" : "M9 5L16 12L9 19";
+                ink: parent.active || hit.has-hover ? #eee : #929292;
+            }
+            hit := TouchArea {
+                mouse-cursor: pointer; accessible-role: button;
+                accessible-label: title.text + ". " + detail.text;
+                clicked => { root.navigate(item.destination); }
+            }
+        }
+    }
+
+    if list.content-height > list.height: Rectangle {
+        width: 3px; height: list.height * (list.height / list.content-height);
+        x: root.arabic ? 0 : parent.width - self.width;
+        y: list.y - list.content-y * (list.height / list.content-height);
+        border-radius: 1.5px; background: #595959;
+    }
+    if root.results.length == 0: Rectangle {
+        y: list.y + (list.height - self.height) / 2;
+        width: parent.width; height: 94px; background: transparent;
+        Icon {
+            x: (parent.width - self.width) / 2; y: 0;
+            width: 30px; height: 30px;
+            glyph: "M17.5 10.5A7 7 0 1 1 3.5 10.5A7 7 0 1 1 17.5 10.5 M15.5 15.5L21 21 M7.5 10.5H13.5";
+        }
+        Label {
+            y: 39px; width: parent.width; height: 26px;
+            horizontal-alignment: center; font-weight: 600; font-size: 16px;
+            text: root.arabic ? "لا توجد إعدادات مطابقة" : "No matching settings";
+        }
+        Label {
+            y: 68px; width: parent.width; height: 22px;
+            horizontal-alignment: center; color: #b3b3b3; font-size: 13px;
+            text: root.arabic ? "جرّب كلمة أخرى بالعربية أو الإنجليزية." : "Try another keyword in English or Arabic.";
+        }
+    }
+}

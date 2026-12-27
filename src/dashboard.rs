@@ -267,6 +267,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
     crate::hotkeys::bind(&ui);
+    crate::search::bind(&ui);
     crate::themes::bind(&ui);
     let parent_pid = std::env::args()
         .nth(2)
