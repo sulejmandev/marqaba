@@ -148,6 +148,7 @@ impl Feed {
                 }
             }
         }
+        ui.set_page(2);
         // Publish the entire drop before updating the shell. An intermediate
         // cancelled hover would briefly collapse it and restart the animation.
         self.sync(ui);

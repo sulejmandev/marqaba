@@ -27,15 +27,18 @@ export component IslandSurface inherits Rectangle {
     in property <float> progress;
     out property <length> compact-width: base-width * appearance.width-pct / 100;
     out property <length> compact-height: 54 * u * appearance.height-pct / 100;
-    out property <length> body-width: compact-width + (368 * u * appearance.width-pct / 100 - compact-width) * progress;
-    out property <length> body-height: compact-height + 134 * u * progress;
+    in property <length> max-body-width: 4096px;
+    out property <length> open-width: min(max-body-width, 640 * u * appearance.width-pct / 100);
+    out property <length> unit: min(u, open-width / 640);
+    out property <length> body-width: compact-width + (open-width - compact-width) * progress;
+    out property <length> body-height: compact-height + (219 * unit - compact-height) * progress;
     out property <length> content-width: self.width - 2 * shoulder;
     out property <length> shoulder: notch ? 12 * u : 0px;
     out property <length> radius: (notch ? 18 * u : min(26 * u, compact-height / 2)) * appearance.roundness / 100;
     out property <bool> light: appearance.material == Material.light;
     private property <bool> glass: appearance.material == Material.glass;
-    private property <color> tint: light ? #f8f9fc : glass ? #263142 : #111119;
-    private property <color> base: tint.with-alpha(alpha);
+    private property <color> tint: light ? #f8f9fc : glass ? #263142 : progress > 0.8 ? #020203 : #111119;
+    private property <color> base: tint.with-alpha(alpha + (1 - alpha) * progress * 0.8);
     private property <color> rim: highlight ? accent : glass ? #ffffff44 : transparent;
     private property <length> rim-width: highlight ? 2px : glass ? 1px : 0px;
 

@@ -22,6 +22,11 @@ fn update_geometry(ui: &Island, force: bool) {
         // Use the same logical-to-physical conversion as the rendered content.
         // The monitor's native DPI can differ from Slint's effective scale.
         let scale = ui.window().scale_factor();
+        if let Some(screen) = &monitor {
+            ui.set_max_body_width(
+                (screen.size().width as f32 / scale - 2.0 * ui.get_shoulder() - 2.0).max(1.0),
+            );
+        }
         let outline = Outline {
             shoulder: (ui.get_shoulder() * scale).round() as i32,
             radius: (ui.get_radius() * scale).round() as i32,

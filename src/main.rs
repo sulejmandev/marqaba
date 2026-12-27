@@ -64,6 +64,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);
     ui.set_animation_ms(settings.behavior.animation_ms);
+    ui.set_pinned(settings.behavior.pinned);
     ui.invoke_configure_behavior(settings.behavior.into());
 }
 
@@ -128,7 +129,18 @@ impl Host {
             }
         });
         let options = controller.clone();
-        ui.on_configure_behavior(move |value| options.configure(value.into()));
+        let current = Rc::new(std::cell::Cell::new(settings.behavior));
+        let prefs = current.clone();
+        ui.on_configure_behavior(move |value| {
+            prefs.set(value.into());
+            options.configure(prefs.get());
+        });
+        let pin = controller.clone();
+        ui.on_pin(move |pinned| {
+            let mut behavior = current.get();
+            behavior.pinned = pinned;
+            pin.configure(behavior);
+        });
         configure(&ui, settings);
         ui.set_clock(clock());
         let animation = Rc::new(Timer::default());
