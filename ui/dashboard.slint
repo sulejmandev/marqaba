@@ -1,3 +1,4 @@
+import { HotkeySettings, HotkeyOptions } from "hotkeys.slint";
 import { VisibilityOptions, VisibilitySettings } from "visibility.slint";
 import { Displays } from "displays.slint";
 import { AppearanceSettings } from "appearance.slint";
@@ -34,20 +35,6 @@ component EditRow inherits SettingRow {
     }
 }
 
-component KeyRow inherits SettingRow {
-    in property <string> key-name;
-    Rectangle {
-        x: root.arabic ? root.control-width - self.width : 0;
-        width: cap.preferred-width + 26px; height: 30px;
-        background: #202020; border-radius: 5px;
-        border-width: 1px; border-color: #393939;
-        cap := Text {
-            text: root.key-name; color: #ededed; font-size: 13px;
-            horizontal-alignment: center; vertical-alignment: center;
-        }
-    }
-}
-
 export component Dashboard inherits Window {
     title: root.arabic ? "مرقبة — لوحة التحكم" : "Marqaba — Dashboard";
     icon: @image-url("../assets/marqaba.png");
@@ -56,6 +43,8 @@ export component Dashboard inherits Window {
     background: #181818;
     in-out property <bool> arabic: true;
     in property <string> hotkey-error;
+    in-out property <HotkeyOptions> hotkeys;
+    callback edit-hotkey(int,string);
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -278,20 +267,11 @@ export component Dashboard inherits Window {
                 paused:root.paused; pause(minutes) => {root.pause(minutes);}
                 updated => {root.updated();}
             }
-            if root.page == Page.shortcuts: Rectangle {
-                if root.hotkey-error != "": Label { y: 320px; height: 58px; wrap: word-wrap; text: root.hotkey-error; arabic: root.arabic; color: #ff9990; }
-                Label {
-                    y: 0; height: 33px; width: parent.width; arabic: root.arabic;
-                    color: #aeaeae; text: root.arabic ? "تعمل الاختصارات عندما تكون الجزيرة نشطة." : "These shortcuts work when the island has focus.";
-                }
-                for shortcut[i] in [
-                    { title: root.arabic ? "توسيع الجزيرة أو تصغيرها" : "Expand or collapse", keys: "Enter  /  Space" },
-                    { title: root.arabic ? "تصغير الجزيرة" : "Collapse island", keys: "Esc" },
-                    { title: root.arabic ? "فتح لوحة التحكم" : "Open dashboard", keys: "," }
-                ]: KeyRow {
-                    y: 44px + i*body.step; height: body.step;
-                    arabic: root.arabic; label: shortcut.title; key-name: shortcut.keys;
-                }
+            if root.page == Page.shortcuts: HotkeySettings {
+                x:0;y:0;width:rows.width;height:rows.height - 12px;
+                arabic: root.arabic; accent:root.accent;
+                options:root.hotkeys; error:root.hotkey-error;
+                edit(index,text) => { root.edit-hotkey(index,text); }
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {

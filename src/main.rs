@@ -7,6 +7,7 @@ slint::slint! {
     export { Assistant, Island } from "ui/island.slint";
     export { BehaviorOptions } from "ui/behavior-options.slint";
     export { VisibilityOptions } from "ui/visibility.slint";
+    export { HotkeyOptions } from "ui/hotkeys.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;

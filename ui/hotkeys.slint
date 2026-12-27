@@ -1,0 +1,125 @@
+import { Label, SettingRow, Button } from "controls.slint";
+
+export struct HotkeyOptions {
+    toggle: string,
+    visibility: string,
+    dashboard: string,
+    next: string,
+    previous: string,
+    cancel: string,
+}
+
+export component HotkeySettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <HotkeyOptions> options;
+    in property <string> error;
+    callback edit(int, string);
+
+    private property <int> editing: -1;
+    private property <string> draft;
+    private property <length> step: clamp((root.height - 125px) / 6, 52px, 72px);
+    background: transparent;
+
+    function apply(value: string) {
+        root.edit(root.editing, value);
+        if root.error == "" { root.editing = -1; }
+    }
+
+    Label {
+        y: 0; height: 35px;
+        x: root.arabic ? reset.width + 16px : 0px;
+        width: parent.width - reset.width - 16px;
+        arabic: root.arabic;
+        text: root.arabic ? "اختصارات عامة تعمل من أي تطبيق" : "Global shortcuts work from any app";
+        font-size: 15px; font-weight: 600;
+    }
+    reset := Button {
+        x: root.arabic ? 0 : parent.width - self.width; y: 0;
+        arabic: root.arabic;
+        label: root.arabic ? "استعادة الاختصارات" : "Reset shortcuts";
+        activate => { root.editing = -1; root.edit(-1, ""); }
+    }
+
+    for item[i] in [
+        { name: root.arabic ? "توسيع الجزيرة أو تصغيرها" : "Expand or collapse", keys: root.options.toggle },
+        { name: root.arabic ? "إظهار الجزيرة أو إخفاؤها" : "Show or hide island", keys: root.options.visibility },
+        { name: root.arabic ? "فتح لوحة التحكم" : "Open dashboard", keys: root.options.dashboard },
+        { name: root.arabic ? "النشاط التالي" : "Next activity", keys: root.options.next },
+        { name: root.arabic ? "النشاط السابق" : "Previous activity", keys: root.options.previous },
+        { name: root.arabic ? "إلغاء" : "Cancel", keys: root.options.cancel }
+    ]: row := SettingRow {
+        y: 42px + i * root.step; height: root.step;
+        label: item.name; arabic: root.arabic;
+        if root.editing != i: Rectangle {
+            x: 0; width: row.control-width; height: 35px;
+            Label {
+                x: root.arabic ? change.width + 12px : 0px;
+                width: parent.width - change.width - 12px;
+                horizontal-alignment: root.arabic ? left : right;
+                text: item.keys == "" ? (root.arabic ? "معطّل" : "Disabled") : item.keys;
+                overflow: elide;
+                font-size: 13px; color: item.keys == "" ? #999 : #e2e2e2;
+            }
+            change := Button {
+                x: root.arabic ? 0 : parent.width - self.width;
+                arabic: root.arabic;
+                label: root.arabic ? "تعديل" : "Edit";
+                activate => {
+                    root.draft = item.keys;
+                    root.editing = i;
+                }
+            }
+        }
+        if root.editing == i: Rectangle {
+            x: 0; width: row.control-width; height: 35px;
+            Rectangle {
+                x: root.arabic ? save.width + cancel.width + 14px : 0;
+                width: parent.width - save.width - cancel.width - 14px;
+                height: 35px; border-radius: 6px;
+                border-width: 1px; border-color: input.has-focus ? root.accent : #474747;
+                background: #1b1b1b;
+                input := TextInput {
+                    x: 8px; width: parent.width - 16px;
+                    text <=> root.draft;
+                    accessible-label: item.name;
+                    font-size: 13px; color: #eee;
+                    vertical-alignment: center; single-line: true;
+                    init => { self.focus(); self.select-all(); }
+                    accepted => { root.apply(self.text); }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape { root.editing = -1; return accept; }
+                        return reject;
+                    }
+                }
+            }
+            cancel := Button {
+                x: root.arabic ? 0 : parent.width - self.width;
+                label: root.arabic ? "إلغاء" : "Cancel"; arabic: root.arabic;
+                activate => { root.editing = -1; }
+            }
+            save := Button {
+                x: root.arabic ? cancel.width + 7px : cancel.x - self.width - 7px;
+                label: root.draft == "" ? (root.arabic ? "تعطيل" : "Disable") : (root.arabic ? "حفظ" : "Save");
+                arabic: root.arabic; primary: true;
+                activate => { root.apply(root.draft); }
+            }
+        }
+    }
+
+    Label {
+        y: 47px + 6 * root.step; height: 43px; width: parent.width;
+        wrap: word-wrap; overflow: elide;
+        arabic: root.arabic; font-size: 13px;
+        color: root.error == "" ? #b9b9b9 : #ff9990;
+        text: root.error != "" ? root.error :
+            (root.arabic ? "اكتب الاختصار مثل Ctrl+Alt+M ثم احفظه. اترك الحقل فارغًا لتعطيله."
+                         : "Type a shortcut such as Ctrl+Alt+M and save. Leave it blank to disable.");
+    }
+    Label {
+        y: 90px + 6 * root.step; height: 30px; width: parent.width;
+        arabic: root.arabic; font-size: 13px; color: #aaa;
+        text: root.arabic ? "عند تنشيط الجزيرة فقط  ·  Enter أو Space للتوسيع والتصغير  ·  Esc للتصغير  ·  (,) للوحة التحكم"
+                          : "With island focus  ·  Enter / Space toggles  ·  Esc collapses  ·  Comma opens dashboard";
+    }
+}

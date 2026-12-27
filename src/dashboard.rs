@@ -71,6 +71,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_hotkeys((&value.hotkeys).into());
     ui.set_visibility((&value.visibility).into());
     ui.set_display_mode(value.displays.mode.index());
     ui.set_behavior(value.behavior.into());
@@ -150,6 +151,7 @@ impl Editor {
             layout.apply(settings);
         }
         settings.displays.mode = ui.get_display_mode().into();
+        settings.hotkeys = ui.get_hotkeys().into();
         settings.visibility = ui.get_visibility().into();
         settings.appearance = ui.get_appearance().into();
         settings.behavior = ui.get_behavior().into();
@@ -177,6 +179,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let ui = Dashboard::new()?;
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
+    crate::hotkeys::bind(&ui);
 
     let editor = Rc::new(RefCell::new(Editor {
         saved: current,

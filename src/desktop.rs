@@ -80,10 +80,11 @@ impl Desktop {
                     .notify(&format!("shortcuts {}", self.shortcut_error));
             }
             Command::Configure(next) => {
-                if self.settings.arabic != next.arabic || !self.shortcut_error.is_empty() {
-                    self.shortcut_error = self
-                        .shortcuts
-                        .apply(&crate::hotkeys::Hotkeys::default(), next.arabic);
+                if self.settings.hotkeys != next.hotkeys
+                    || self.settings.arabic != next.arabic
+                    || !self.shortcut_error.is_empty()
+                {
+                    self.shortcut_error = self.shortcuts.apply(&next.hotkeys, next.arabic);
                     self.panel
                         .notify(&format!("shortcuts {}", self.shortcut_error));
                 }
@@ -227,7 +228,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut shortcuts = crate::hotkeys::Manager::new(move |key| {
         let _ = sender.try_send(Command::Shortcut(key));
     });
-    let shortcut_error = shortcuts.apply(&crate::hotkeys::Hotkeys::default(), settings.arabic);
+    let shortcut_error = shortcuts.apply(&settings.hotkeys, settings.arabic);
     let app = Rc::new(RefCell::new(Desktop {
         commands,
         panel: dashboard::Panel::default(),

@@ -1,6 +1,7 @@
 //! System shortcuts belong to the resident process. The dashboard only edits their names.
-
+use crate::{Dashboard, HotkeyOptions};
 use serde::{Deserialize, Serialize};
+use slint::ComponentHandle;
 
 mod manager;
 pub use manager::Manager;
@@ -45,6 +46,32 @@ impl Default for Hotkeys {
             next: "Ctrl+Alt+Shift+Right".into(),
             previous: "Ctrl+Alt+Shift+Left".into(),
             cancel: "Ctrl+Alt+Shift+X".into(),
+        }
+    }
+}
+
+impl From<&Hotkeys> for HotkeyOptions {
+    fn from(value: &Hotkeys) -> Self {
+        Self {
+            toggle: value.toggle.as_str().into(),
+            visibility: value.visibility.as_str().into(),
+            dashboard: value.dashboard.as_str().into(),
+            next: value.next.as_str().into(),
+            previous: value.previous.as_str().into(),
+            cancel: value.cancel.as_str().into(),
+        }
+    }
+}
+
+impl From<HotkeyOptions> for Hotkeys {
+    fn from(value: HotkeyOptions) -> Self {
+        Self {
+            toggle: value.toggle.into(),
+            visibility: value.visibility.into(),
+            dashboard: value.dashboard.into(),
+            next: value.next.into(),
+            previous: value.previous.into(),
+            cancel: value.cancel.into(),
         }
     }
 }
@@ -171,6 +198,64 @@ impl Hotkeys {
         }
         (keys, invalid)
     }
+
+    fn edit(&mut self, index: i32, text: &str, arabic: bool) -> Result<(), &'static str> {
+        if index == -1 {
+            *self = Self::default();
+            return Ok(());
+        }
+        let i = index as usize;
+        let value = if text.trim().is_empty() {
+            String::new()
+        } else {
+            let key = Chord::parse(text).ok_or(if arabic {
+                "اكتب اختصارًا مثل Ctrl+Alt+M. استخدم حرفًا إنجليزيًا أو رقمًا أو سهمًا أو F1–F11 أو Space أو Esc."
+            } else {
+                "Try Ctrl+Alt+M. Use A–Z, 0–9, arrows, F1–F11, Space or Esc."
+            })?;
+            if self
+                .names()
+                .iter()
+                .enumerate()
+                .any(|(j, name)| i != j && Chord::parse(name) == Some(key))
+            {
+                return Err(if arabic {
+                    "هذا الاختصار مستخدم لإجراء آخر في مرقبة."
+                } else {
+                    "Another Marqaba action already uses this shortcut."
+                });
+            }
+            key.name()
+        };
+        let slots = [
+            &mut self.toggle,
+            &mut self.visibility,
+            &mut self.dashboard,
+            &mut self.next,
+            &mut self.previous,
+            &mut self.cancel,
+        ];
+        if let Some(slot) = slots.into_iter().nth(i) {
+            *slot = value;
+        }
+        Ok(())
+    }
+}
+
+pub fn bind(ui: &Dashboard) {
+    let weak = ui.as_weak();
+    ui.on_edit_hotkey(move |index, text| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut next = Hotkeys::from(ui.get_hotkeys());
+        match next.edit(index, &text, ui.get_arabic()) {
+            Err(error) => ui.set_hotkey_error(error.into()),
+            Ok(()) => {
+                ui.set_hotkey_error("".into());
+                ui.set_hotkeys((&next).into());
+                ui.invoke_updated();
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -182,11 +267,26 @@ mod tests {
         let value: Hotkeys = serde_json::from_str(r#"{"dashboard":""}"#).unwrap();
         assert_eq!(value.toggle, Hotkeys::default().toggle);
         assert_eq!(value.bindings().0[2], None);
-
+        assert_eq!(value, Hotkeys::from(HotkeyOptions::from(&value)));
         assert_eq!(
             value,
             serde_json::from_str(&serde_json::to_string(&value).unwrap()).unwrap()
         );
+    }
+
+    #[test]
+    fn canonical_and_duplicate_edits() {
+        let mut config = Hotkeys::default();
+        assert!(config.bindings().0.iter().all(Option::is_some));
+        config.edit(0, " shift + ctrl + m ", false).unwrap();
+        assert_eq!(config.toggle, "Ctrl+Shift+M");
+        let saved = config.clone();
+        assert!(config.edit(1, "CONTROL+Shift+m", true).is_err());
+        assert_eq!(config, saved);
+        config.edit(0, "", false).unwrap();
+        config.edit(1, "Shift+Ctrl+M", false).unwrap();
+        config.edit(-1, "", false).unwrap();
+        assert_eq!(config, Hotkeys::default());
     }
 
     #[test]
