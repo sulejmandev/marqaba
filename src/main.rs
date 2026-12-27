@@ -59,7 +59,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
     agenda::refresh(ui);
-    if ui.get_expanded() {
+    if ui.get_power_visible() {
         ui.invoke_refresh_power();
     }
     ui.set_accent(settings.color());
@@ -83,10 +83,6 @@ fn apply(ui: &Island, settings: &Settings) {
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     ui.set_expanded(opening);
-    media::expanded(ui, opening);
-    if opening {
-        ui.invoke_refresh_power();
-    }
     let duration = ui.get_animation_ms() as f32 / 1000.0;
     let start = ui.get_progress();
     let end = if opening { 1.0 } else { 0.0 };

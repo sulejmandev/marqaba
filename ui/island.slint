@@ -215,8 +215,15 @@ export component Island inherits Window {
     in property <int> power-percent: -1;
     in property <bool> charging;
     callback refresh-power;
+    in property <bool> suspended;
+    private property <bool> player-visible: expanded && !suspended && (page == 0 || page == 1) && !hovering-file;
+    out property <bool> power-visible: expanded && !suspended && page == 0 && !hovering-file &&
+        ((island-layout.cards.length > 0 && island-layout.cards[0] == 1)
+        || (island-layout.cards.length > 1 && island-layout.cards[1] == 1));
+    changed player-visible => {root.media-command(root.player-visible ? -1 : -2);}
+    changed power-visible => {if root.power-visible {root.refresh-power();}}
     Timer {
-        running: root.expanded;
+        running: root.power-visible;
         interval: 15s;
         triggered => { root.refresh-power(); }
     }

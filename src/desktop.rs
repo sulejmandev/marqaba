@@ -226,6 +226,7 @@ impl Desktop {
                     continue;
                 }
                 host.hidden = hide;
+                host.ui.set_suspended(hide);
                 host.ui.set_motion(!hide && self.settings.motion);
                 if !hide {
                     crate::placement::refresh_outline(&host.ui);

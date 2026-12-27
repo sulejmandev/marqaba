@@ -5,12 +5,6 @@ pub fn bind(ui: &Island) {
     ui.set_media_available(false);
 }
 
-// Called immediately after set_expanded. Keep the worker's lifetime tied to
-// this island, including when there is more than one display.
-pub fn expanded(ui: &Island, opening: bool) {
-    ui.invoke_media_command(if opening { -1 } else { -2 });
-}
-
 #[cfg(windows)]
 pub use win::bind;
 
@@ -75,9 +69,6 @@ mod win {
                 _ => {}
             }
         });
-        if ui.get_expanded() {
-            super::expanded(ui, true);
-        }
     }
 
     fn clear(ui: &Island) {
