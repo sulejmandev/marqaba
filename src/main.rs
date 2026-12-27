@@ -20,6 +20,7 @@ mod drop_input;
 mod feed;
 mod hotkeys;
 mod instance;
+mod media;
 mod placement;
 mod power;
 mod settings;
@@ -77,6 +78,7 @@ fn apply(ui: &Island, settings: &Settings) {
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     ui.set_expanded(opening);
+    media::expanded(ui, opening);
     if opening {
         ui.invoke_refresh_power();
     }
@@ -121,6 +123,7 @@ impl Host {
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let ui = Island::new()?;
         power::bind(&ui);
+        media::bind(&ui);
 
         let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
             if !ui.get_hovering_file() && ui.get_expanded() != (action == behavior::Action::Expand)

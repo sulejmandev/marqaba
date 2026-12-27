@@ -1,3 +1,4 @@
+import { Player } from "player.slint";
 import { IslandToolbar } from "toolbar.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
@@ -182,6 +183,14 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     in property <ActivityView> activity;
+    in property <string> media-title;
+    in property <string> media-artist;
+    in property <image> media-art;
+    in property <bool> media-playing;
+    in property <bool> media-available;
+    in property <int> media-seconds;
+    in property <int> media-duration;
+    callback media-command(int);
     in property <string> power-label;
     in property <string> power-detail;
     in property <int> power-percent: -1;
@@ -249,7 +258,7 @@ export component Island inherits Window {
                 x: 0; y: 0; width: parent.width; height: 44*root.unit;
                 u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                 selected: root.page; pinned: root.pinned;
-                tabs: [0,2,10,11,12];
+                tabs: [0,1,2,10,11,12];
                 navigate(id) => {root.navigate(id);}
             }
             Rectangle {
@@ -289,7 +298,15 @@ export component Island inherits Window {
                         font-size: 15*root.unit; color: pane.fg;
                     }
                 }
-                if root.page != 2 && !root.hovering-file: Rectangle {
+                if (root.page == 0 || root.page == 1) && !root.hovering-file: Player {
+                    x: 0; width: parent.width; height: parent.height;
+                    u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
+                    available: root.media-available; playing: root.media-playing;
+                    track: root.media-title; artist: root.media-artist; artwork: root.media-art;
+                    seconds: root.media-seconds; duration-seconds: root.media-duration;
+                    transport(id) => {root.media-command(id);}
+                }
+                if root.page == 10 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
                     Text {
                         y: 20*root.unit; height: 40*root.unit; color: pane.fg;

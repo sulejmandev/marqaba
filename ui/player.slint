@@ -1,0 +1,93 @@
+// Fallback artwork is the original sunset from the approved preview.
+// Metadata and progress come only from the active system session.
+export component Player inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <bool> available;
+    in property <bool> playing;
+    in property <string> track;
+    in property <string> artist;
+    in property <image> artwork;
+    in property <int> seconds;
+    in property <int> duration-seconds;
+    in property <color> accent;
+    callback transport(int);
+
+    private property <color> ink: light ? #151518 : #fbfbfc;
+    private property <color> muted: light ? #55565a : #a7a7ac;
+    border-radius: 14*u;
+    background: light ? #e8e8eb : #151516;
+
+    pure function timestamp(s: int) -> string {
+        return floor(s / 60) + ":" + (mod(s, 60) < 10 ? "0" : "") + mod(s, 60);
+    }
+    cover := Rectangle {
+        x: 11*root.u; width: 98*root.u; height: self.width;
+        border-radius: 16*root.u; clip: true;
+        Image {
+            width: parent.width; height: parent.height; image-fit: ImageFit.cover;
+            source: root.artwork.width > 0 ? root.artwork : @image-url("../assets/sunset.png");
+        }
+    }
+    Rectangle {
+        x: cover.x + cover.width + 13*root.u;
+        width: parent.width - self.x - 11*root.u; height: parent.height;
+        Text {
+            y: 20*root.u; height: 19*root.u; width: parent.width;
+            font-size: 14*root.u; font-weight: 650; color: root.ink;
+            text: root.track != "" ? root.track : root.available ? (root.arabic ? "وسائط" : "Media")
+                : (root.arabic ? "لا يوجد تشغيل حاليًا" : "Nothing playing");
+            overflow: elide; vertical-alignment: center;
+            horizontal-alignment: root.arabic ? right : left;
+        }
+        Text {
+            y: 40*root.u; height: 17*root.u; width: parent.width;
+            text: root.available ? root.artist : (root.arabic ? "شغّل الوسائط من تطبيق مدعوم" : "Play media in a supported app");
+            font-size: 12*root.u; color: root.muted; overflow: elide;
+            horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        }
+        Rectangle {
+            y: 98*root.u; width: parent.width; height: 3*root.u;
+            border-radius: self.height/2; background: root.light ? #c0c0c5 : #414144;
+            Rectangle {
+                x: 0; width: parent.width * min(1, root.seconds / max(1,root.duration-seconds));
+                height: parent.height; border-radius: self.height/2;
+                background: root.accent.mix(white, 40%);
+                visible: root.duration-seconds > 0;
+            }
+            Rectangle {
+                width: 10*root.u; height: self.width; border-radius: self.width/2;
+                x: (parent.width - self.width) * min(1,root.seconds / max(1,root.duration-seconds));
+                background: root.available ? white : root.muted;
+            }
+        }
+        for seconds[i] in [root.seconds,root.duration-seconds]: Text {
+            y: 107*root.u; height: 14*root.u; width: parent.width;
+            text: root.timestamp(seconds);
+            font-size: 10*root.u; color: root.muted;
+            horizontal-alignment: i == 0 ? left : right;
+        }
+        for id in [0,1,2]: Rectangle {
+            x: (parent.width - self.width)/2 + (id - 1)*33*root.u; y: 118*root.u;
+            width: 28*root.u; height: self.width; border-radius: self.width/2;
+            background: tap.has-hover && tap.enabled ? root.ink.with-alpha(0.1) : transparent;
+            Path {
+                width: (id == 1 ? 18 : 15)*root.u; height: self.width;
+                viewbox-width: 24; viewbox-height: 24;
+                fill: !root.available ? root.muted : tap.pressed ? root.accent : root.ink;
+                commands: id == 0 ? "M3 4H5V20H3ZM6 12L19 4V20Z" :
+                    id == 2 ? "M21 4H19V20H21ZM18 12L5 4V20Z" :
+                    root.playing ? "M5 3H10V21H5ZM14 3H19V21H14Z" : "M6 3L21 12L6 21Z";
+            }
+            tap := TouchArea {
+                enabled: root.available; mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: id == 0 ? (root.arabic ? "السابق" : "Previous") :
+                    id == 2 ? (root.arabic ? "التالي" : "Next") :
+                    root.playing ? (root.arabic ? "إيقاف مؤقت" : "Pause") : (root.arabic ? "تشغيل" : "Play");
+                clicked => {root.transport(id);}
+            }
+        }
+    }
+}
