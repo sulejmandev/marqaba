@@ -1,0 +1,49 @@
+import { SettingRow, Choice, RangeControl, MotionToggle } from "controls.slint";
+
+import { BehaviorOptions } from "behavior-options.slint";
+
+component DurationRow inherits SettingRow {
+    in property <color> accent;
+    in property <int> maximum;
+    in-out property <int> milliseconds;
+    callback updated;
+
+    RangeControl {
+        arabic: root.arabic; accent: root.accent; disabled: root.disabled;
+        low: 0; high: root.maximum; suffix: " ms";
+        value <=> root.milliseconds;
+        updated => { root.updated(); }
+    }
+}
+
+export component BehaviorSettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in-out property <BehaviorOptions> options;
+    callback updated;
+    private property <length> step: min(76px, self.height / 7);
+    background: transparent;
+
+    opening := SettingRow {
+        y: 0; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "فتح الجزيرة" : "Open island";
+        hint: root.arabic ? "النقر يعمل في الحالتين." : "Click works in either mode.";
+        Choice {
+            x: root.arabic ? opening.control-width - self.width : 0;
+            width: 260px;
+            options: root.arabic ? ["بتمرير المؤشر", "بالنقر"] : ["Click", "Hover"];
+            selected: root.arabic ? (root.options.open-on-hover ? 0 : 1) : (root.options.open-on-hover ? 1 : 0);
+            choose(index) => {
+                root.options.open-on-hover = index == (root.arabic ? 0 : 1);
+                root.updated();
+            }
+        }
+    }
+    DurationRow {
+        y: root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "تأخير الفتح" : "Hover delay";
+        disabled: !root.options.open-on-hover; accent: root.accent;
+        maximum: 2000; milliseconds <=> root.options.hover-delay-ms;
+        updated => { root.updated(); }
+    }
+}

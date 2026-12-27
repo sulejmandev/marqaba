@@ -1,3 +1,5 @@
+import { BehaviorOptions } from "behavior-options.slint";
+import { BehaviorSettings } from "behavior.slint";
 import { Assistant, IslandBar, IslandSurface } from "island.slint";
 import { Button, Choice, Label, SettingRow, ShapePicker, ColorField, RangeControl,
     AssistantPicker, MotionToggle } from "controls.slint";
@@ -49,6 +51,7 @@ export component Dashboard inherits Window {
     min-width: 740px; min-height: 576px;
     background: #181818;
     in-out property <bool> arabic: true;
+    in-out property <BehaviorOptions> behavior;
     in-out property <Assistant> assistant;
     in-out property <bool> motion;
     in-out property <int> size-pct: 100;
@@ -269,6 +272,11 @@ export component Dashboard inherits Window {
                     }
                 }
             }
+            if root.page == Page.island && root.tab == IslandTab.behavior: BehaviorSettings {
+                x: 0; y: 0; width: rows.width; height: rows.height - 12px;
+                options <=> root.behavior; arabic: root.arabic; accent: root.accent;
+                updated => {root.updated();}
+            }
             if root.page == Page.overview: Rectangle {
                 for item[i] in [
                     { name: root.arabic ? "الجزيرة" : "Island", detail: root.shape-name, destination: Page.island },
@@ -350,7 +358,7 @@ export component Dashboard inherits Window {
             }
 
             preview := Rectangle {
-                visible: root.page == Page.island || root.page == Page.displays || root.page == Page.overview;
+                visible: (root.page == Page.island && root.tab != IslandTab.behavior) || root.page == Page.displays || root.page == Page.overview;
                 y: root.page != Page.island || root.tab == IslandTab.placement ? 3*body.step :
                     root.tab == IslandTab.appearance ? 4*body.step : 92px + body.step;
                 width: parent.width; height: 184px;

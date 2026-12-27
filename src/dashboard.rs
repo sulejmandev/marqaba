@@ -45,6 +45,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_behavior(value.behavior.into());
     ui.set_arabic(value.arabic);
     ui.set_size_pct(value.size);
     ui.set_transparency(value.transparency);
@@ -61,6 +62,7 @@ fn populate(ui: &Dashboard, value: &Settings) {
 
 fn publish(ui: &Dashboard) {
     let settings = Settings {
+        behavior: ui.get_behavior().into(),
         arabic: ui.get_arabic(),
         assistant: ui.get_assistant(),
         motion: ui.get_motion(),

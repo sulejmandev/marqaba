@@ -1,3 +1,4 @@
+import { BehaviorOptions } from "behavior-options.slint";
 import { ActivityView, ActivityCompact, ActivityDetails } from "activity.slint";
 
 @rust-attr(derive(serde::Serialize, serde::Deserialize))
@@ -226,6 +227,7 @@ export component Island inherits Window {
     callback next-activity;
     callback previous-activity;
     callback dismiss-activity;
+    callback configure-behavior(BehaviorOptions);
     callback toggle;
     callback settings;
     callback exit-app;

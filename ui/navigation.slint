@@ -105,7 +105,7 @@ export component Navigation inherits Rectangle {
     }
 }
 
-export enum IslandTab { appearance, placement, assistant }
+export enum IslandTab { appearance, placement, assistant, behavior }
 
 export component Tabs inherits Rectangle {
     in property <bool> arabic;
@@ -115,7 +115,8 @@ export component Tabs inherits Rectangle {
     for tab[i] in [
         { target: IslandTab.appearance, name: root.arabic ? "المظهر" : "Appearance" },
         { target: IslandTab.placement, name: root.arabic ? "الموضع" : "Placement" },
-        { target: IslandTab.assistant, name: root.arabic ? "المساعد" : "Assistant" }
+        { target: IslandTab.assistant, name: root.arabic ? "المساعد" : "Assistant" },
+        { target: IslandTab.behavior, name: root.arabic ? "السلوك" : "Behavior" }
     ]: Rectangle {
         property <bool> active: root.selected == tab.target;
         x: root.arabic ? parent.width - 5px - self.width - i*107px : 5px + i*107px;

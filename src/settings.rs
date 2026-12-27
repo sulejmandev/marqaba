@@ -7,6 +7,7 @@ use std::{fs, io, path::PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    pub behavior: crate::behavior::Behavior,
     pub size: i32,
     pub transparency: i32,
     pub gap: i32,
@@ -22,6 +23,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            behavior: Default::default(),
             size: 100,
             transparency: 8,
             gap: 12,
@@ -49,6 +51,7 @@ impl Settings {
             .ok()
             .and_then(|data| serde_json::from_slice(&data).ok())
             .unwrap_or_default();
+        value.behavior = value.behavior.normalized();
         value.size = value.size.clamp(80, 125);
         value.transparency = value.transparency.clamp(0, 60);
         value.position = value.position.clamp(0, 2);

@@ -4,9 +4,11 @@ slint::slint! {
     #[edition = "1.19"]
     export { ActivityView } from "ui/activity.slint";
     export { Assistant, Island } from "ui/island.slint";
+    export { BehaviorOptions } from "ui/behavior-options.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
+mod behavior;
 mod dashboard;
 mod feed;
 mod instance;
@@ -45,6 +47,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_notch(settings.notch);
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);
+    ui.invoke_configure_behavior(settings.behavior.into());
 }
 
 fn apply(ui: &Island, settings: Settings) {
@@ -78,12 +81,24 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let ui = Island::new()?;
-    configure(&ui, &Settings::load());
+    let settings = Settings::load();
+    let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
+        if !ui.get_hovering_file() && ui.get_expanded() != (action == behavior::Action::Expand) {
+            ui.invoke_toggle();
+        }
+    });
+    let options = controller.clone();
+    ui.on_configure_behavior(move |value| options.configure(value.into()));
+    configure(&ui, &settings);
     ui.set_clock(clock());
     let animation = Rc::new(Timer::default());
     let weak = ui.as_weak();
 
-    ui.on_animate(move |opening| animate(&weak.unwrap(), &animation, opening));
+    let behavior = controller.clone();
+    ui.on_animate(move |opening| {
+        behavior.expanded(opening);
+        animate(&weak.unwrap(), &animation, opening);
+    });
     let feed = feed::Feed::bind(&ui);
     let weak = ui.as_weak();
     let toggle_feed = feed.clone();
@@ -111,6 +126,8 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
             return EventResult::Propagate;
         };
         match event {
+            WindowEvent::CursorEntered { .. } => controller.hover(true),
+            WindowEvent::CursorLeft { .. } => controller.hover(false),
             WindowEvent::DroppedFile(path) => {
                 if let Some(name) = path.file_name() {
                     let title = if ui.get_arabic() { "ملف" } else { "File" };
