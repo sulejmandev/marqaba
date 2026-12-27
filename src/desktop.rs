@@ -10,6 +10,7 @@ pub enum Command {
     Ready,
     AgendaChanged,
     TestNotification,
+    Tray(crate::tray::Action),
     AssistantSettings,
     Shortcut(crate::hotkeys::Action),
     Pause(i32),
@@ -21,6 +22,7 @@ pub enum Command {
 struct Desktop {
     commands: async_channel::Sender<Command>,
     panel: dashboard::Panel,
+    tray: Option<crate::tray::Tray>,
     settings: Settings,
     allow_migration: bool,
     screens: Vec<displays::Display>,
@@ -75,6 +77,18 @@ impl Desktop {
             Command::AgendaChanged => {
                 for host in &self.hosts {
                     crate::agenda::reload(&host.ui);
+                }
+            }
+            Command::Tray(action) => {
+                use crate::tray::Action;
+                match action {
+                    Action::Dashboard => self.process(Command::Dashboard),
+                    Action::Toggle => self.shortcut(crate::hotkeys::Action::Visibility),
+                    Action::Pause => self.process(Command::Pause(15)),
+                    Action::Resume => self.process(Command::Pause(0)),
+                    Action::Quit => {
+                        let _ = slint::quit_event_loop();
+                    }
                 }
             }
             Command::TestNotification => {
@@ -212,6 +226,13 @@ impl Desktop {
         if state.resumed {
             self.refresh(true);
         }
+        if let Some(tray) = &mut self.tray {
+            tray.update(
+                self.settings.arabic,
+                self.manually_hidden,
+                self.visibility.paused(),
+            );
+        }
         let paused = self.visibility.paused() || self.manually_hidden;
         if self.paused != paused {
             self.paused = paused;
@@ -279,7 +300,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _ = sender.try_send(Command::Shortcut(key));
     });
     let shortcut_error = shortcuts.apply(&settings.hotkeys, settings.arabic);
+    let sender = commands.clone();
+    let mut tray = crate::tray::Tray::new(move |action| {
+        let _ = sender.try_send(Command::Tray(action));
+    });
+    if let Some(icon) = &mut tray {
+        icon.update(settings.arabic, false, false);
+    }
     let app = Rc::new(RefCell::new(Desktop {
+        tray,
         commands,
         panel: dashboard::Panel::default(),
         settings,

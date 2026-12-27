@@ -30,6 +30,7 @@ mod placement;
 mod power;
 mod settings;
 mod startup;
+mod tray;
 mod visibility;
 
 use desktop::Command;
