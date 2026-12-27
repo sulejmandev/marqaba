@@ -300,6 +300,11 @@ export component Island inherits Window {
                     horizontal-alignment: center; vertical-alignment: center;
                 }
                 TouchArea {
+                    pointer-event(event) => {
+                        if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                            root.navigate(13);
+                        }
+                    }
                     mouse-cursor: pointer; accessible-role: button;
                     accessible-label: root.arabic ? "طيّ الجزيرة" : "Collapse island";
                     clicked => { root.toggle(); }
@@ -501,6 +506,21 @@ export component Island inherits Window {
                         activate => {if root.camera-supported {root.open-camera();} else {root.navigate(0);}}
                     }
                 }
+                if root.page == 13 && !root.hovering-file: Rectangle {
+                    background: pane.card; border-radius: 14*root.unit;
+                    Text {
+                        y: 24*root.unit; height: 38*root.unit; font-size: 18*root.unit; font-weight: 600;
+                        text: root.arabic ? "مرقبة" : "Marqaba"; color: pane.fg; horizontal-alignment: center;
+                    }
+                    for name[i] in (root.arabic ? ["الرئيسية","لوحة التحكم","خروج"] : ["Home","Dashboard","Quit"]): Action {
+                        x: parent.width/2 + ((root.arabic ? 2 - i : i)*135 - 197)*root.unit; y: 82*root.unit;
+                        width: 124*root.unit; height: 36*root.unit; label: name; font: 13*root.unit;
+                        activate => {
+                            if i == 2 {root.exit-app();}
+                            else {root.navigate(i == 0 ? 0 : 11);}
+                        }
+                    }
+                }
                 if root.page == 10 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
                     Text {
@@ -508,15 +528,17 @@ export component Island inherits Window {
                         text: root.timing ? root.timer-text : root.clock;
                         font-size: 28*root.unit; horizontal-alignment: center;
                     }
-                    for label[i] in [root.arabic ? "٥ دقائق" : "5 min", "25:00", root.arabic ? "الوارد" : "Inbox", root.arabic ? "خروج" : "Quit"]: Action {
-                        x: parent.width/2 + (i*110 - 215)*root.unit; y: 96*root.unit;
-                        width: 100*root.unit; height: 34*root.unit; font: 13*root.unit;
-                        label: i < 2 && root.timing ? (root.arabic ? "إيقاف" : "Stop") : label;
-                        activate => {
-                            if (i < 2) { root.countdown(i == 1 ? 25 : 5); }
-                            else if (i == 2) { root.navigate(2); }
-                            else { root.exit-app(); }
-                        }
+                    for option[i] in (root.arabic ? ["٥ دقائق", "٢٥ دقيقة"] : ["5 min", "25 min"]): Action {
+                        visible: !root.timing;
+                        x: parent.width/2 + (i*118 - 113)*root.unit; y: 96*root.unit;
+                        width: 108*root.unit; height: 36*root.unit; font: 13*root.unit;
+                        label: option;
+                        activate => { root.countdown(i == 1 ? 25 : 5); }
+                    }
+                    if root.timing: Action {
+                        y: 96*root.unit; width: 142*root.unit; height: 36*root.unit;
+                        label: root.arabic ? "إيقاف المؤقّت" : "Stop timer";
+                        activate => {root.countdown(0);}
                     }
                 }
             }
