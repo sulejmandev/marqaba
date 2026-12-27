@@ -182,7 +182,8 @@ export component Island inherits Window {
     in property <float> progress;
     in property <ActivityView> activity;
     in property <bool> timing;
-    callback countdown;
+    in property <string> timer-text: "25:00";
+    callback countdown(int);
     callback animate(bool);
     callback next-activity;
     callback previous-activity;
@@ -222,7 +223,7 @@ export component Island inherits Window {
             x: (surface.content-width - self.width)/2; y: (surface.compact-height - self.height)/2;
             width: 83*root.u; height: 30*root.u; font: 12*root.u;
             label: root.timing ? (root.arabic ? "إيقاف" : "Stop") : (root.arabic ? "٥ دقائق" : "5 min");
-            activate => {root.countdown();}
+            activate => {root.countdown(5);}
         }
         if root.progress > 0.1: Rectangle {
             y: surface.compact-height + root.u; x: 16*root.u; width: surface.content-width - 32*root.u; height: 121*root.u;
