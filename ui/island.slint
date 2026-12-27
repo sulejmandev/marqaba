@@ -364,6 +364,24 @@ export component Island inherits Window {
                     clear => {root.agenda-clear();}
                     close => {root.navigate(0);}
                 }
+                if root.page == 4 && !root.hovering-file: Rectangle {
+                    background: pane.card; border-radius: 14*root.unit;
+                    Path {
+                        y: 20*root.unit; width: 30*root.unit; height: 24*root.unit;
+                        stroke: root.accent; stroke-width: 2*root.unit;
+                        commands: "M2 6Q2 4 4 4H8L11 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z";
+                    }
+                    Text {
+                        y: 58*root.unit; height: 22*root.unit;
+                        text: root.arabic ? "أفلت ملفاتك هنا لمعاينة أسمائها في الوارد" : "Drop files here to preview their names in the inbox";
+                        color: pane.fg; font-size: 14*root.unit; horizontal-alignment: center;
+                    }
+                    Action {
+                        y: 98*root.unit; width: 145*root.unit; height: 34*root.unit;
+                        font: 13*root.unit; label: (root.arabic ? "الوارد" : "Inbox") + " · " + root.activity.count;
+                        activate => {root.navigate(2);}
+                    }
+                }
                 if root.page == 3 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
                     Text {
