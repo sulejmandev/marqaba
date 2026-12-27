@@ -47,6 +47,10 @@ export component Dashboard inherits Window {
     in property <string> hotkey-error;
     in-out property <HotkeyOptions> hotkeys;
     callback edit-hotkey(int,string);
+    in-out property <bool> startup;
+    in property <bool> startup-available;
+    in property <bool> startup-failed;
+    callback change-startup(bool);
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -294,8 +298,20 @@ export component Dashboard inherits Window {
                         choose(value) => {root.arabic = value == 1; root.updated();}
                     }
                 }
+                login := SettingRow {
+                    y: body.step; height: max(80px,body.step); arabic: root.arabic;
+                    label: root.arabic ? "التشغيل عند تسجيل الدخول" : "Launch at login";
+                    hint: !root.startup-available ? (root.arabic ? "غير متاح على هذا الجهاز" : "Unavailable on this device") :
+                        root.startup-failed ? (root.arabic ? "تعذّر تغيير الإعداد" : "Could not update login item") :
+                        (root.arabic ? "تشغيل الجزيرة عند دخولك للنظام." : "Start the island when you sign in.");
+                    MotionToggle {
+                        x: root.arabic ? login.control-width - self.width : 0;
+                        disabled: !root.startup-available; accent: root.accent;
+                        motion <=> root.startup; updated => {root.change-startup(root.startup);}
+                    }
+                }
                 Information {
-                    y: body.step; height: body.step; arabic: root.arabic;
+                    y: login.y + login.height; height: body.step; arabic: root.arabic;
                     label: root.arabic ? "حفظ الإعدادات" : "Preferences";
                     value: root.arabic ? "تُحفظ التغييرات تلقائيًا على هذا الجهاز." : "Changes are saved automatically on this device.";
                 }

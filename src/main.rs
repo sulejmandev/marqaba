@@ -27,6 +27,7 @@ mod media;
 mod placement;
 mod power;
 mod settings;
+mod startup;
 mod visibility;
 
 use desktop::Command;

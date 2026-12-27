@@ -182,6 +182,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
     crate::hotkeys::bind(&ui);
+    let startup = crate::startup::enabled();
+    ui.set_startup_available(startup.is_ok());
+    ui.set_startup(startup.unwrap_or(false));
+    let weak = ui.as_weak();
+    ui.on_change_startup(move |enabled| {
+        let ui = weak.unwrap();
+        let result = crate::startup::set(enabled);
+        let actual = crate::startup::enabled();
+        ui.set_startup_failed(result.is_err() || !matches!(&actual, Ok(v) if *v == enabled));
+        ui.set_startup_available(actual.is_ok());
+        ui.set_startup(actual.unwrap_or(!enabled));
+    });
 
     let editor = Rc::new(RefCell::new(Editor {
         saved: current,
