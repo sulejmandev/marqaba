@@ -8,6 +8,7 @@ use std::{
 
 pub enum Command {
     Ready,
+    AgendaChanged,
     Shortcut(crate::hotkeys::Action),
     Pause(i32),
     Dashboard,
@@ -69,6 +70,11 @@ impl Desktop {
     fn process(&mut self, command: Command) {
         match command {
             Command::Shortcut(action) => self.shortcut(action),
+            Command::AgendaChanged => {
+                for host in &self.hosts {
+                    crate::agenda::reload(&host.ui);
+                }
+            }
             Command::Ready => self.refresh(false),
             Command::Pause(minutes) => {
                 self.visibility.pause(minutes);
@@ -237,6 +243,7 @@ impl Desktop {
         for host in &self.hosts {
             if time != host.ui.get_clock() {
                 host.ui.set_clock(time.clone());
+                crate::agenda::refresh(&host.ui);
             }
         }
     }

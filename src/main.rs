@@ -11,6 +11,7 @@ slint::slint! {
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
+mod agenda;
 mod appearance;
 mod behavior;
 mod dashboard;
@@ -54,6 +55,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
+    agenda::refresh(ui);
     if ui.get_expanded() {
         ui.invoke_refresh_power();
     }
@@ -146,6 +148,11 @@ impl Host {
         });
         configure(&ui, settings);
         ui.set_clock(clock());
+        agenda::bind(&ui);
+        let changes = commands.clone();
+        ui.on_agenda_changed(move || {
+            let _ = changes.try_send(Command::AgendaChanged);
+        });
         let animation = Rc::new(Timer::default());
         let weak = ui.as_weak();
 
@@ -208,6 +215,9 @@ impl Host {
                 {
                     match &event.logical_key {
                         Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
+                        _ if ui.get_expanded() && ui.get_page() == 9 => {
+                            return EventResult::Propagate;
+                        }
                         Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),
                         Key::Character(c) if c == "," => ui.invoke_settings(),
                         _ => return EventResult::Propagate,

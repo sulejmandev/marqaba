@@ -1,0 +1,164 @@
+component AgendaField inherits Rectangle {
+    in property <length> u;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> initial;
+    in property <string> hint;
+    in property <string> glyph;
+    out property <string> value: input.text;
+    callback accepted;
+    forward-focus: input;
+    height: 36 * u;
+    border-radius: 10 * u;
+    background: light ? #10152209 : #ffffff0e;
+    border-width: 1px;
+    border-color: input.has-focus ? accent : light ? #10152223 : #ffffff20;
+    clip: true;
+    private property <color> muted: light ? #545967 : #b8bbca;
+
+    Path {
+        x: root.arabic ? parent.width - 27 * root.u : 11 * root.u;
+        width: 16 * root.u; height: self.width;
+        viewbox-width: 20; viewbox-height: 20;
+        commands: root.glyph;
+        stroke-width: 1.6 * root.u;
+        stroke: input.has-focus ? root.accent : root.muted;
+    }
+    if input.text == "": Text {
+        x: input.x; width: input.width; height: parent.height;
+        horizontal-alignment: root.arabic ? right : left;
+        vertical-alignment: center;
+        text: root.hint; color: root.muted;
+        font-size: 13 * root.u; overflow: elide;
+    }
+    // Keep drafts inside the pane. Only Save changes the island's stored values.
+    input := TextInput {
+        x: root.arabic ? 11 * root.u : 35 * root.u;
+        width: parent.width - 46 * root.u; height: parent.height;
+        text: root.initial;
+        single-line: true; font-size: 14 * root.u;
+        color: root.light ? #151822 : #f6f7fb;
+        vertical-alignment: center;
+        horizontal-alignment: root.arabic ? right : left;
+        accessible-label: root.hint;
+        accepted => { root.accepted(); }
+    }
+}
+
+component AgendaButton inherits Rectangle {
+    in property <length> u;
+    in property <string> label;
+    in property <color> ink;
+    in property <color> fill;
+    callback activate;
+    height: 33 * u; border-radius: 10 * u;
+    background: touch.pressed ? fill.darker(15%) : touch.has-hover ? fill.brighter(14%) : fill;
+    Text {
+        text: root.label; color: root.ink;
+        font-size: 13 * root.u; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    touch := TouchArea {
+        accessible-role: button; accessible-label: root.label;
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+    }
+}
+
+export component Agenda inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <color> accent;
+    in property <string> title;
+    in property <string> when-text;
+    in property <string> link;
+    in property <string> error;
+    callback save(string, string, string);
+    callback clear();
+    callback close();
+
+    width: 614 * u; height: 162 * u;
+    background: transparent;
+    private property <color> ink: light ? #151822 : #f6f7fb;
+    private property <color> muted: light ? #545967 : #b8bbca;
+    private property <color> danger: light ? #a92032 : #ff9e9e;
+
+    function submit() { root.save(name-field.value, time-field.value, link-field.value); }
+
+    Text {
+        x: root.arabic ? parent.width - self.width : 0;
+        y: 0; width: 300 * root.u; height: 24 * root.u;
+        text: root.arabic ? "الاجتماع القادم" : "Next meeting";
+        color: root.ink; font-size: 16 * root.u; font-weight: 650;
+        horizontal-alignment: root.arabic ? right : left;
+        vertical-alignment: center;
+    }
+    Text {
+        x: root.arabic ? 0 : parent.width - self.width;
+        y: 0; width: 296 * root.u; height: 24 * root.u;
+        text: root.arabic ? "التوقيت المحلي · 24 ساعة" : "Local time · 24-hour clock";
+        color: root.muted; font-size: 12 * root.u;
+        horizontal-alignment: root.arabic ? left : right;
+        vertical-alignment: center;
+    }
+    name-field := AgendaField {
+        x: root.arabic ? parent.width - self.width : 0;
+        y: 31 * root.u; width: parent.width - 248 * root.u;
+        u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+        glyph: "M3 5H17 M3 10H17 M3 15H12";
+        hint: root.arabic ? "عنوان الاجتماع" : "Meeting title";
+        initial: root.title;
+        accepted => { time-field.focus(); }
+    }
+    time-field := AgendaField {
+        x: root.arabic ? 0 : parent.width - self.width;
+        y: 31 * root.u; width: 238 * root.u;
+        u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+        glyph: "M3 4H17V18H3Z M3 8H17 M6 1V6 M14 1V6 M6 12H9 M11 12H14";
+        hint: "YYYY-MM-DD HH:MM";
+        initial: root.when-text;
+        accepted => { link-field.focus(); }
+    }
+    link-field := AgendaField {
+        x: 0; y: 75 * root.u; width: parent.width;
+        u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+        glyph: "M8 7L11 4A4 4 0 0 1 17 10L14 13 M12 13L9 16A4 4 0 0 1 3 10L6 7 M7 13L13 7";
+        hint: root.arabic ? "رابط الاجتماع الآمن (HTTPS) · اختياري" : "HTTPS meeting link · optional";
+        initial: root.link;
+        accepted => { root.submit(); }
+    }
+
+    if root.title != "": AgendaButton {
+        x: root.arabic ? parent.width - self.width : 0;
+        y: 122 * root.u; width: 85 * root.u; u: root.u;
+        ink: root.danger; fill: root.danger.with-alpha(0.10);
+        label: root.arabic ? "حذف" : "Remove";
+        activate => { root.clear(); }
+    }
+    Text {
+        x: (root.arabic ? 200 : 96) * root.u;
+        y: 122 * root.u; width: parent.width - 296 * root.u; height: 33 * root.u;
+        text: root.error != "" ? root.error : root.arabic ? "يُحفظ على هذا الجهاز فقط" : "Saved on this device only";
+        color: root.error != "" ? root.danger : root.muted;
+        horizontal-alignment: root.arabic ? right : left;
+        vertical-alignment: center;
+        font-size: 12 * root.u; wrap: word-wrap; overflow: elide;
+    }
+    AgendaButton {
+        x: root.arabic ? 105 * root.u : parent.width - 187 * root.u;
+        y: 122 * root.u; width: 82 * root.u; u: root.u;
+        fill: root.light ? #e4e6ec : #30323e; ink: root.ink;
+        label: root.arabic ? "إلغاء" : "Cancel";
+        activate => { root.close(); }
+    }
+    AgendaButton {
+        x: root.arabic ? 0 : parent.width - self.width;
+        y: 122 * root.u; width: 96 * root.u; u: root.u;
+        fill: root.accent;
+        ink: root.accent.red * 0.299 + root.accent.green * 0.587 + root.accent.blue * 0.114 > 131 ? #141419 : white;
+        label: root.arabic ? "حفظ" : "Save";
+        activate => { root.submit(); }
+    }
+}

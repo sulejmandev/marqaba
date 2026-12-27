@@ -2286,6 +2286,7 @@ dependencies = [
  "serde",
  "serde_json",
  "slint",
+ "url",
  "windows",
  "windows-core",
  "windows-sys 0.61.2",

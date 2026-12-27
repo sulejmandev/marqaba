@@ -1,3 +1,4 @@
+import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
 import { IslandToolbar } from "toolbar.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
@@ -183,6 +184,18 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     in property <ActivityView> activity;
+    in property <string> meeting-title;
+    in property <string> meeting-detail;
+    in property <string> meeting-time;
+    in property <bool> meeting-joinable;
+    in property <string> agenda-title;
+    in property <string> agenda-when;
+    in property <string> agenda-link;
+    in property <string> agenda-error;
+    callback agenda-save(string, string, string);
+    callback agenda-clear;
+    callback agenda-join;
+    callback agenda-changed;
     in property <string> media-title;
     in property <string> media-artist;
     in property <image> media-art;
@@ -258,7 +271,7 @@ export component Island inherits Window {
                 x: 0; y: 0; width: parent.width; height: 44*root.unit;
                 u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                 selected: root.page; pinned: root.pinned;
-                tabs: [0,1,2,10,11,12];
+                tabs: [0,1,2,9,10,11,12];
                 navigate(id) => {root.navigate(id);}
             }
             Rectangle {
@@ -305,6 +318,15 @@ export component Island inherits Window {
                     track: root.media-title; artist: root.media-artist; artwork: root.media-art;
                     seconds: root.media-seconds; duration-seconds: root.media-duration;
                     transport(id) => {root.media-command(id);}
+                }
+                if root.page == 9 && !root.hovering-file: Agenda {
+                    width: parent.width; height: parent.height;
+                    u: root.unit; light: surface.light; arabic: root.arabic; accent: root.accent;
+                    title: root.agenda-title; when-text: root.agenda-when; link: root.agenda-link;
+                    error: root.agenda-error;
+                    save(title,when,link) => {root.agenda-save(title,when,link);}
+                    clear => {root.agenda-clear();}
+                    close => {root.navigate(0);}
                 }
                 if root.page == 10 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
