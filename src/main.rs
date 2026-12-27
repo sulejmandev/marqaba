@@ -36,8 +36,9 @@ use slint::{
         },
     },
 };
+#[cfg(windows)]
+use std::cell::RefCell;
 use std::{
-    cell::RefCell,
     rc::Rc,
     time::{Duration, Instant},
 };
