@@ -119,36 +119,33 @@ impl Feed {
         use crate::drop_input::{Batch, Event};
         let ar = ui.get_arabic();
         match event {
-            Event::Hover => self.hover(ui, true),
-            Event::Cancel => self.hover(ui, false),
-            Event::Dropped(Batch::Text(text)) => {
-                self.preview(ui, if ar { "نص" } else { "Text" }, text)
-            }
-            Event::Dropped(Batch::Url(url)) => {
-                self.preview(ui, if ar { "رابط" } else { "Link" }, url)
-            }
+            Event::Hover => return self.hover(ui, true),
+            Event::Cancel => return self.hover(ui, false),
+            Event::Dropped(Batch::Text(text)) => self.preview(if ar { "نص" } else { "Text" }, text),
+            Event::Dropped(Batch::Url(url)) => self.preview(if ar { "رابط" } else { "Link" }, url),
             Event::Dropped(Batch::Image { width, height }) => self.preview(
-                ui,
                 if ar { "صورة" } else { "Image" },
                 format!("{width} × {height} px"),
             ),
             Event::Dropped(Batch::Files(paths)) => {
                 let title = if ar { "ملف" } else { "File" };
-                self.hover(ui, false);
+                self.queue.borrow_mut().cancel_interaction();
                 for name in paths.iter().filter_map(|path| path.file_name()).take(100) {
-                    self.preview(ui, title, name.to_string_lossy());
+                    self.preview(title, name.to_string_lossy());
                 }
             }
         }
+        // Publish the entire drop before updating the shell. An intermediate
+        // cancelled hover would briefly collapse it and restart the animation.
+        self.sync(ui);
     }
 
-    fn preview(&self, ui: &Island, title: &str, detail: impl Into<String>) {
+    fn preview(&self, title: &str, detail: impl Into<String>) {
         let id = self.last_id.get() + 1;
         self.last_id.set(id);
         self.queue
             .borrow_mut()
             .finish_interaction(Activity::new(id, Kind::Status, title, detail));
-        self.sync(ui);
     }
 
     fn sync(&self, ui: &Island) {
