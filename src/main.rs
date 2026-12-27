@@ -56,7 +56,7 @@ fn configure(ui: &Island, settings: &Settings) {
 
 fn apply(ui: &Island, settings: Settings) {
     configure(ui, &settings);
-    placement::place(ui);
+    placement::refresh_outline(ui);
 }
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {

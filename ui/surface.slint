@@ -31,7 +31,7 @@ export component IslandSurface inherits Rectangle {
     out property <length> body-height: compact-height + 134 * u * progress;
     out property <length> content-width: self.width - 2 * shoulder;
     out property <length> shoulder: notch ? 12 * u : 0px;
-    out property <length> radius: (notch ? 18 * u : min(26 * u, compact-height / 2));
+    out property <length> radius: (notch ? 18 * u : min(26 * u, compact-height / 2)) * appearance.roundness / 100;
     private property <brush> fill-brush: #111119.with-alpha(alpha);
     private property <color> rim: highlight ? accent : transparent;
     private property <length> rim-width: highlight ? 2px : 0px;

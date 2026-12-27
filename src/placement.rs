@@ -5,6 +5,14 @@ use slint::{
 };
 
 pub fn place(ui: &Island) {
+    update_geometry(ui, false);
+}
+
+pub fn refresh_outline(ui: &Island) {
+    update_geometry(ui, true);
+}
+
+fn update_geometry(ui: &Island, force: bool) {
     ui.window().with_winit_window(|window| {
         let monitor = window
             .available_monitors()
@@ -38,7 +46,10 @@ pub fn place(ui: &Island) {
             (0, 0)
         };
         let size = slint::PhysicalSize::new(width, height);
-        if ui.window().size() == size && window.outer_position().ok() == Some((left, top).into()) {
+        if !force
+            && ui.window().size() == size
+            && window.outer_position().ok() == Some((left, top).into())
+        {
             return;
         }
         if ui.window().size() != size {
