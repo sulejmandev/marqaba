@@ -13,10 +13,15 @@ mod windows;
 #[cfg(windows)]
 pub use windows::Tray;
 
-#[cfg(not(windows))]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod status_item;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use status_item::Tray;
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub struct Tray;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 impl Tray {
     pub fn new(_: impl Fn(Action) + Send + 'static) -> Option<Self> {
         None
@@ -25,7 +30,7 @@ impl Tray {
     pub fn update(&mut self, _: bool, _: bool, _: bool) {}
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct State {
     arabic: bool,
@@ -33,7 +38,7 @@ struct State {
     paused: bool,
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 impl State {
     fn items(self) -> [(Action, &'static str); 4] {
         let local = |en, ar| if self.arabic { ar } else { en };

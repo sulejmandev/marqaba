@@ -306,16 +306,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _ = sender.try_send(Command::Shortcut(key));
     });
     let shortcut_error = shortcuts.apply(&settings.hotkeys, settings.arabic);
-    let sender = commands.clone();
-    let mut tray = crate::tray::Tray::new(move |action| {
-        let _ = sender.try_send(Command::Tray(action));
-    });
-    if let Some(icon) = &mut tray {
-        icon.update(settings.arabic, false, false);
-    }
     let performance = settings.performance;
     let app = Rc::new(RefCell::new(Desktop {
-        tray,
+        tray: None,
         commands,
         panel: dashboard::Panel::default(),
         settings,
@@ -332,6 +325,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     }));
     let weak = Rc::downgrade(&app);
     slint::spawn_local(async move {
+        // macOS needs the main event loop running before installing its status item.
+        if let Some(app) = weak.upgrade() {
+            let mut desktop = app.borrow_mut();
+            let sender = desktop.commands.clone();
+            let mut tray = crate::tray::Tray::new(move |action| {
+                let _ = sender.try_send(Command::Tray(action));
+            });
+            if let Some(icon) = &mut tray {
+                icon.update(desktop.settings.arabic, false, false);
+            }
+            desktop.tray = tray;
+        }
         while let Ok(message) = events.recv().await {
             let Some(app) = weak.upgrade() else { break };
             app.borrow_mut().process(message);
