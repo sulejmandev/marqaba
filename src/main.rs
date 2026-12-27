@@ -21,6 +21,7 @@ mod feed;
 mod hotkeys;
 mod instance;
 mod placement;
+mod power;
 mod settings;
 mod visibility;
 
@@ -52,6 +53,9 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
+    if ui.get_expanded() {
+        ui.invoke_refresh_power();
+    }
     ui.set_accent(settings.color());
     ui.set_assistant(settings.assistant);
     ui.set_motion(settings.motion);
@@ -72,6 +76,9 @@ fn apply(ui: &Island, settings: &Settings) {
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     ui.set_expanded(opening);
+    if opening {
+        ui.invoke_refresh_power();
+    }
     let duration = ui.get_animation_ms() as f32 / 1000.0;
     let start = ui.get_progress();
     let end = if opening { 1.0 } else { 0.0 };
@@ -112,6 +119,7 @@ impl Host {
         commands: async_channel::Sender<Command>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let ui = Island::new()?;
+        power::bind(&ui);
 
         let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
             if !ui.get_hovering_file() && ui.get_expanded() != (action == behavior::Action::Expand)

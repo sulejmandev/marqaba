@@ -181,6 +181,16 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     in property <ActivityView> activity;
+    in property <string> power-label;
+    in property <string> power-detail;
+    in property <int> power-percent: -1;
+    in property <bool> charging;
+    callback refresh-power;
+    Timer {
+        running: root.expanded;
+        interval: 15s;
+        triggered => { root.refresh-power(); }
+    }
     in property <bool> timing;
     in property <string> timer-text: "25:00";
     callback countdown(int);
