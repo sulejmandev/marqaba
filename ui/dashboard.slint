@@ -1,3 +1,4 @@
+import { LayoutEditor, IslandLayoutView } from "island-layout.slint";
 import { HotkeySettings, HotkeyOptions } from "hotkeys.slint";
 import { VisibilityOptions, VisibilitySettings } from "visibility.slint";
 import { Displays } from "displays.slint";
@@ -41,6 +42,7 @@ export component Dashboard inherits Window {
     preferred-width: 1024px; preferred-height: 668px;
     min-width: 740px; min-height: 576px;
     background: #181818;
+    in-out property <IslandLayoutView> island-layout;
     in-out property <bool> arabic: true;
     in property <string> hotkey-error;
     in-out property <HotkeyOptions> hotkeys;
@@ -82,6 +84,7 @@ export component Dashboard inherits Window {
     private property <string> page-title:
         page == Page.overview ? (arabic ? "نظرة عامة" : "Overview") :
         page == Page.island ? (arabic ? "إعدادات الجزيرة" : "Island settings") :
+        page == Page.layout ? (arabic ? "تخطيط الجزيرة" : "Island layout") :
         page == Page.displays ? (arabic ? "الشاشات" : "Displays") :
         page == Page.visibility ? (arabic ? "الظهور" : "Visibility") :
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
@@ -248,6 +251,11 @@ export component Dashboard inherits Window {
                     label: item.name; detail: item.detail; arabic: root.arabic;
                     edit => { root.page = item.destination; root.tab = IslandTab.appearance; }
                 }
+            }
+            if root.page == Page.layout: LayoutEditor {
+                width: rows.width; height: rows.height;
+                arabic: root.arabic; accent: root.accent; layout: root.island-layout;
+                change(next) => {root.island-layout = next; root.updated();}
             }
             if root.page == Page.displays: Displays {
                 x:0; y:0; width:rows.width;

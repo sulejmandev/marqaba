@@ -71,6 +71,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_island_layout((&value.island_layout).into());
     ui.set_hotkeys((&value.hotkeys).into());
     ui.set_visibility((&value.visibility).into());
     ui.set_display_mode(value.displays.mode.index());
@@ -151,6 +152,7 @@ impl Editor {
             layout.apply(settings);
         }
         settings.displays.mode = ui.get_display_mode().into();
+        settings.island_layout = ui.get_island_layout().into();
         settings.hotkeys = ui.get_hotkeys().into();
         settings.visibility = ui.get_visibility().into();
         settings.appearance = ui.get_appearance().into();

@@ -2,6 +2,7 @@
 
 slint::slint! {
     #[edition = "1.19"]
+    export { IslandLayoutView } from "ui/island-layout.slint";
     export { Material, SurfaceStyle } from "ui/surface.slint";
     export { ActivityView } from "ui/activity.slint";
     export { Assistant, Island } from "ui/island.slint";
@@ -21,6 +22,7 @@ mod drop_input;
 mod feed;
 mod hotkeys;
 mod instance;
+mod island_layout;
 mod media;
 mod placement;
 mod power;
@@ -51,6 +53,7 @@ fn clock() -> slint::SharedString {
 }
 
 fn configure(ui: &Island, settings: &Settings) {
+    ui.set_island_layout((&settings.island_layout).into());
     ui.set_appearance((&settings.appearance).into());
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);

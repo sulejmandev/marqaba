@@ -1,0 +1,244 @@
+// Keep this file independent of controls.slint, which imports the island itself.
+export struct IslandLayoutView {
+    tabs: [int],
+    cards: [int],
+    actions: [int],
+}
+
+component LayoutRow inherits Rectangle {
+    in property <bool> arabic;
+    in property <string> label;
+    in property <bool> shown;
+    in property <bool> locked;
+    in property <bool> can-raise;
+    in property <bool> can-lower;
+    in property <color> accent;
+    callback shift(int);
+    callback toggle;
+
+    Rectangle { y: parent.height - 1px; height: 1px; background: #292929; }
+    Text {
+        x: root.arabic ? 112px : 0;
+        width: parent.width - 112px;
+        vertical-alignment: center;
+        horizontal-alignment: root.arabic ? right : left;
+        text: root.label; color: root.shown ? #ededed : #a1a1a1;
+        font-size: 13px; overflow: elide;
+    }
+    for direction[i] in [-1, 1]: Rectangle {
+        x: root.arabic ? 74px - i * 30px : parent.width - 102px + i * 30px;
+        width: 28px; height: 28px; border-radius: 5px;
+        visible: root.shown;
+        background: hit.pressed ? #383838 : hit.has-hover && hit.enabled ? #303030 : transparent;
+        Path {
+            x: 8px; y: 11px; width: 12px; height: 6px;
+            stroke: hit.enabled ? #dedede : #535353; stroke-width: 1.6px;
+            commands: i == 0 ? "M0 6L6 0L12 6" : "M0 0L6 6L12 0";
+        }
+        hit := TouchArea {
+            enabled: root.shown && (i == 0 ? root.can-raise : root.can-lower);
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: root.label + " " + (i == 0
+                ? (root.arabic ? "نقل لأعلى" : "Move up")
+                : (root.arabic ? "نقل لأسفل" : "Move down"));
+            clicked => { root.shift(direction); }
+        }
+    }
+    Rectangle {
+        x: root.arabic ? 0 : parent.width - self.width;
+        width: 34px; height: 20px; border-radius: 10px;
+        background: root.locked ? #383838 : root.shown ? root.accent : #484848;
+        if !root.locked: Rectangle {
+            x: root.shown ? 17px : 3px;
+            width: 14px; height: 14px; border-radius: 7px;
+            background: white;
+        }
+        if root.locked: Path {
+            x: 12px; y: 4px; width: 10px; height: 12px;
+            stroke: #c4c4c4; stroke-width: 1.3px;
+            commands: "M1 5H9V12H1Z M2 5V3A3 3 0 0 1 8 3V5";
+            accessible-role: text;
+            accessible-label: root.label + (root.arabic ? " ظاهرة دائمًا" : " always visible");
+        }
+    }
+    TouchArea {
+        x: root.arabic ? 0 : parent.width - self.width;
+        width: 40px; enabled: !root.locked; mouse-cursor: pointer;
+        accessible-role: checkbox; accessible-label: root.label;
+        accessible-checked: root.shown;
+        clicked => { root.toggle(); }
+    }
+}
+
+component LayoutGroup inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <length> step;
+    in property <string> title;
+    in property <[string]> labels;
+    in property <[int]> ids;
+    in property <int> first-id;
+    in property <int> locked-id: -1;
+    in property <int> start;
+    in property <int> end: ids.length;
+    callback edited([int]);
+
+    height: (labels.length + 1) * step;
+    Text {
+        y: 0; height: root.step; width: parent.width;
+        text: root.title; color: #fafafa; font-size: 14px; font-weight: 650;
+        horizontal-alignment: root.arabic ? right : left;
+        vertical-alignment: center;
+    }
+
+    // Stable Slint has no index-of or array cloning. Search the active group
+    // (at most nine items) and copy the model before editing so a dashboard
+    // never mutates a shared island model or publishes a half-finished move.
+    pure function contains(id: int) -> bool {
+        return (start < end && ids[start] == id)
+            || (start + 1 < end && ids[start + 1] == id)
+            || (start + 2 < end && ids[start + 2] == id)
+            || (start + 3 < end && ids[start + 3] == id)
+            || (start + 4 < end && ids[start + 4] == id)
+            || (start + 5 < end && ids[start + 5] == id)
+            || (start + 6 < end && ids[start + 6] == id)
+            || (start + 7 < end && ids[start + 7] == id)
+            || (start + 8 < end && ids[start + 8] == id);
+    }
+    function copy-four(dest: [int], n: int) {
+        if n < ids.length { dest.push(ids[n]); }
+        if n + 1 < ids.length { dest.push(ids[n + 1]); }
+        if n + 2 < ids.length { dest.push(ids[n + 2]); }
+        if n + 3 < ids.length { dest.push(ids[n + 3]); }
+    }
+    function copy-ids(dest: [int]) -> [int] {
+        copy-four(dest, 0);
+        copy-four(dest, 4);
+        copy-four(dest, 8);
+        copy-four(dest, 12);
+        return dest;
+    }
+
+    VerticalLayout {
+        x: 0; y: root.step; width: parent.width; height: parent.height - root.step;
+        for i in root.end - root.start: LayoutRow {
+            private property <int> index: root.start + i;
+            private property <int> item: root.ids[index];
+            height: root.step; arabic: root.arabic; accent: root.accent;
+            label: root.labels[item - root.first-id];
+            shown: true; locked: item == root.locked-id;
+            can-raise: index > root.start; can-lower: index + 1 < root.end;
+            shift(delta) => {
+                let next = root.copy-ids([]);
+                next.remove(index);
+                next.insert(index + delta, item);
+                root.edited(next);
+            }
+            toggle => {
+                if !self.locked {
+                    let next = root.copy-ids([]);
+                    next.remove(index);
+                    root.edited(next);
+                }
+            }
+        }
+        for name[i] in root.labels: LayoutRow {
+            private property <int> item: root.first-id + i;
+            visible: !root.contains(item);
+            height: self.visible ? root.step : 0px;
+            arabic: root.arabic; accent: root.accent;
+            label: name; shown: false;
+            toggle => {
+                let next = root.copy-ids([]);
+                next.insert(root.end, item);
+                root.edited(next);
+            }
+        }
+    }
+}
+
+export component LayoutEditor inherits Rectangle {
+    in property <IslandLayoutView> layout: defaults();
+    in property <bool> arabic;
+    in property <color> accent: #ff7428;
+    callback change(IslandLayoutView);
+
+    pure function defaults() -> IslandLayoutView {
+        return {
+            tabs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            cards: [0, 1], actions: [0, 1, 2],
+        };
+    }
+
+    private property <length> step: min(50px, self.height / 12);
+    private property <length> column: (self.width - 32px) / 2;
+    private property <length> secondary: arabic ? 0px : column + 32px;
+    private property <int> count: layout.tabs.length;
+    // Tools are a contiguous suffix of up to four tabs.
+    private property <int> split:
+        count >= 4 && layout.tabs[count - 4] >= 9 ? count - 4 :
+        count >= 3 && layout.tabs[count - 3] >= 9 ? count - 3 :
+        count >= 2 && layout.tabs[count - 2] >= 9 ? count - 2 :
+        count >= 1 && layout.tabs[count - 1] >= 9 ? count - 1 : count;
+
+    function change-tabs(next: [int]) {
+        change({ tabs: next, cards: layout.cards, actions: layout.actions });
+    }
+    main := LayoutGroup {
+        x: root.arabic ? root.column + 32px : 0; y: 0; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "أيقونات التنقّل" : "Navigation icons";
+        labels: root.arabic
+            ? ["الرئيسية", "الموسيقى", "الوارد", "الحافظة", "الملفات", "مساحات العمل", "المرآة", "المهام", "المساعد"]
+            : ["Home", "Music", "Inbox", "Clipboard", "Files", "Workspaces", "Mirror", "Tasks", "Assistant"];
+        ids: root.layout.tabs; end: root.split; locked-id: 0;
+        edited(next) => { root.change-tabs(next); }
+    }
+    LayoutGroup {
+        x: root.secondary; y: 0; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "أدوات الشريط العلوي" : "Toolbar icons";
+        labels: root.arabic ? ["التقويم", "المؤقّت", "الإعدادات", "التثبيت"]
+            : ["Calendar", "Timer", "Settings", "Pin"];
+        ids: root.layout.tabs; start: root.split; first-id: 9; locked-id: 11;
+        edited(next) => { root.change-tabs(next); }
+    }
+    LayoutGroup {
+        x: root.secondary; y: 5 * root.step; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "بطاقات الرئيسية" : "Home cards";
+        labels: root.arabic ? ["التقويم", "الطاقة"] : ["Calendar", "Power"];
+        ids: root.layout.cards;
+        edited(next) => { root.change({ tabs: root.layout.tabs, cards: next, actions: root.layout.actions }); }
+    }
+    LayoutGroup {
+        x: root.secondary; y: 8 * root.step; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "الإجراءات السريعة" : "Quick actions";
+        labels: root.arabic ? ["المؤقّت", "المرآة", "الوارد"] : ["Timer", "Mirror", "Inbox"];
+        ids: root.layout.actions;
+        edited(next) => { root.change({ tabs: root.layout.tabs, cards: root.layout.cards, actions: next }); }
+    }
+    Text {
+        x: main.x; y: main.height; width: main.width; height: root.step;
+        horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        font-size: 12px; color: #aaa;
+        text: root.arabic ? "تظلّ الرئيسية والإعدادات ظاهرتين دائمًا." : "Home and Settings are always visible.";
+    }
+    Rectangle {
+        x: main.x + (root.arabic ? main.width - self.width : 0px);
+        y: 11 * root.step; height: 32px; width: reset-text.preferred-width + 28px;
+        border-radius: 6px; border-width: 1px; border-color: #383838;
+        background: reset.pressed ? #373737 : reset.has-hover ? #2b2b2b : #191919;
+        reset-text := Text {
+            horizontal-alignment: center; vertical-alignment: center;
+            font-size: 13px; color: #ededed;
+            text: root.arabic ? "استعادة التخطيط الافتراضي" : "Reset layout";
+        }
+        reset := TouchArea {
+            mouse-cursor: pointer; accessible-role: button; accessible-label: reset-text.text;
+            clicked => { root.change(root.defaults()); }
+        }
+    }
+}

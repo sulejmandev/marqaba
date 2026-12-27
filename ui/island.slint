@@ -1,3 +1,4 @@
+import { IslandLayoutView } from "island-layout.slint";
 import { QuickActions } from "quick-actions.slint";
 import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
@@ -216,6 +217,7 @@ export component Island inherits Window {
         interval: 15s;
         triggered => { root.refresh-power(); }
     }
+    in property <IslandLayoutView> island-layout;
     in property <length> max-body-width: 4096px;
     private property <length> unit: surface.unit;
     in-out property <int> page;
@@ -276,7 +278,7 @@ export component Island inherits Window {
                 x: 0; y: 0; width: parent.width; height: 44*root.unit;
                 u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                 selected: root.page; pinned: root.pinned;
-                tabs: [0,1,2,6,9,10,11,12];
+                tabs: root.island-layout.tabs;
                 navigate(id) => {root.navigate(id);}
             }
             Rectangle {
@@ -316,8 +318,8 @@ export component Island inherits Window {
                         font-size: 15*root.unit; color: pane.fg;
                     }
                 }
-                private property <[int]> cards: [0,1];
-                private property <[int]> actions: [0,1,2];
+                private property <[int]> cards: root.island-layout.cards;
+                private property <[int]> actions: root.island-layout.actions;
                 private property <bool> sidebar: root.page == 0 && (cards.length > 0 || actions.length > 0);
                 private property <length> side-width: 205*root.unit;
                 if pane.sidebar && pane.actions.length > 0 && !root.hovering-file: QuickActions {
