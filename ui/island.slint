@@ -220,6 +220,9 @@ export component Island inherits Window {
     in-out property <int> page;
     in-out property <bool> pinned;
     callback pin(bool);
+    callback open-camera;
+    in property <bool> camera-supported;
+    in-out property <bool> camera-error;
     function navigate(id: int) {
         if id == 11 { root.settings(); }
         else if id == 12 { root.pinned = !root.pinned; root.pin(root.pinned); }
@@ -272,7 +275,7 @@ export component Island inherits Window {
                 x: 0; y: 0; width: parent.width; height: 44*root.unit;
                 u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                 selected: root.page; pinned: root.pinned;
-                tabs: [0,1,2,9,10,11,12];
+                tabs: [0,1,2,6,9,10,11,12];
                 navigate(id) => {root.navigate(id);}
             }
             Rectangle {
@@ -343,6 +346,28 @@ export component Island inherits Window {
                     save(title,when,link) => {root.agenda-save(title,when,link);}
                     clear => {root.agenda-clear();}
                     close => {root.navigate(0);}
+                }
+                if root.page == 6 && !root.hovering-file: Rectangle {
+                    background: pane.card; border-radius: 14*root.unit;
+                    Text {
+                        y: 28*root.unit; height: 24*root.unit; color: pane.fg;
+                        font-weight: 600; font-size: 17*root.unit; horizontal-alignment: center;
+                        text: root.arabic ? "المرآة" : "Mirror";
+                    }
+                    Text {
+                        y: 60*root.unit; height: 21*root.unit; color: pane.fg;
+                        horizontal-alignment: center; font-size: 13*root.unit;
+                        text: root.camera-error || !root.camera-supported ?
+                            (root.arabic ? "تطبيق الكاميرا غير متاح" : "Camera app unavailable")
+                            : (root.arabic ? "شاهد صورتك في تطبيق الكاميرا على جهازك" : "Preview yourself in the system camera app");
+                    }
+                    Action {
+                        y: 100*root.unit; width: 145*root.unit; height: 34*root.unit;
+                        font: 13*root.unit;
+                        label: !root.camera-supported ? (root.arabic ? "العودة" : "Back") :
+                            (root.arabic ? "فتح الكاميرا" : "Open camera");
+                        activate => {if root.camera-supported {root.open-camera();} else {root.navigate(0);}}
+                    }
                 }
                 if root.page == 10 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;

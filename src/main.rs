@@ -125,6 +125,31 @@ impl Host {
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let ui = Island::new()?;
         power::bind(&ui);
+        #[cfg(windows)]
+        {
+            ui.set_camera_supported(true);
+            let weak = ui.as_weak();
+            ui.on_open_camera(move || {
+                use std::ptr::{null, null_mut};
+                use windows_sys::Win32::UI::{
+                    Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL,
+                };
+                // Only an explicit confirmation opens the fixed system URI. No capture in Marqaba.
+                let result = unsafe {
+                    ShellExecuteW(
+                        null_mut(),
+                        windows_sys::w!("open"),
+                        windows_sys::w!("microsoft.windows.camera:"),
+                        null(),
+                        null(),
+                        SW_SHOWNORMAL,
+                    )
+                };
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_camera_error(result as isize <= 32);
+                }
+            });
+        }
         media::bind(&ui);
 
         let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
