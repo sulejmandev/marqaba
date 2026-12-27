@@ -15,6 +15,7 @@ struct Desktop {
     commands: async_channel::Sender<Command>,
     panel: dashboard::Panel,
     settings: Settings,
+    allow_migration: bool,
     screens: Vec<displays::Display>,
     hosts: Vec<Host>,
     visibility: crate::visibility::Controller,
@@ -108,6 +109,7 @@ impl Desktop {
             .settings
             .displays
             .remember_legacy(&self.screens, self.settings.monitor)
+            && self.allow_migration
             && let Err(e) = self.settings.save()
         {
             eprintln!("Display preference migration: {e}");
@@ -221,7 +223,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(instance) = instance::acquire()? else {
         return Ok(());
     };
-    let settings = Settings::load();
+    let loaded = Settings::load();
+    // On a read or parse error, never write fallback values over the original file at startup.
+    let allow_migration = loaded.is_ok();
+    let settings = loaded.unwrap_or_else(|error| {
+        eprintln!("Cannot read settings: {error}");
+        Settings::default()
+    });
     let (commands, events) = async_channel::unbounded();
     let first = Host::new(&settings, commands.clone())?;
     let sender = commands.clone();
@@ -233,6 +241,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         commands,
         panel: dashboard::Panel::default(),
         settings,
+        allow_migration,
         screens: Vec::new(),
         hosts: vec![first],
         visibility: Default::default(),

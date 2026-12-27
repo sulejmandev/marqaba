@@ -53,19 +53,24 @@ impl Settings {
             .ok_or_else(|| io::Error::other("Missing configuration directory"))
     }
 
-    pub fn load() -> Self {
-        let mut value: Self = Self::path()
-            .and_then(fs::read)
-            .ok()
-            .and_then(|data| serde_json::from_slice(&data).ok())
-            .unwrap_or_default();
+    pub fn load() -> io::Result<Self> {
+        let data = match fs::read(Self::path()?) {
+            Ok(data) => data,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(e),
+        };
+        Self::parse(&data)
+    }
+
+    fn parse(data: &[u8]) -> io::Result<Self> {
+        let mut value: Self = serde_json::from_slice(data)?;
         value.behavior = value.behavior.normalized();
         value.appearance.normalize();
         value.size = value.size.clamp(80, 125);
         value.transparency = value.transparency.clamp(0, 60);
         value.position = value.position.clamp(0, 2);
         value.gap = value.gap.clamp(0, 72);
-        value
+        Ok(value)
     }
 
     pub fn save(&self) -> io::Result<()> {
@@ -78,5 +83,17 @@ impl Settings {
 
     pub fn color(&self) -> Color {
         Color::from_argb_encoded(0xff000000 | self.accent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_valid_legacy_settings_are_eligible_for_migration() {
+        assert!(Settings::parse(br#"{"size":"invalid"}"#).is_err());
+        assert!(Settings::parse(br#"{"size":"#).is_err());
+        assert_eq!(Settings::parse(br#"{"size":91}"#).unwrap().size, 91);
     }
 }
