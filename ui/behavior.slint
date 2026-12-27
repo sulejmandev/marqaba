@@ -2,6 +2,19 @@ import { SettingRow, Choice, RangeControl, MotionToggle } from "controls.slint";
 
 import { BehaviorOptions } from "behavior-options.slint";
 
+component SwitchRow inherits SettingRow {
+    in property <color> accent;
+    in-out property <bool> checked;
+    callback updated;
+
+    MotionToggle {
+        x: root.arabic ? root.control-width - self.width : 0;
+        accent: root.accent; disabled: root.disabled;
+        motion <=> root.checked;
+        updated => { root.updated(); }
+    }
+}
+
 component DurationRow inherits SettingRow {
     in property <color> accent;
     in property <int> maximum;
@@ -44,6 +57,22 @@ export component BehaviorSettings inherits Rectangle {
         label: root.arabic ? "تأخير الفتح" : "Hover delay";
         disabled: !root.options.open-on-hover; accent: root.accent;
         maximum: 2000; milliseconds <=> root.options.hover-delay-ms;
+        updated => { root.updated(); }
+    }
+    SwitchRow {
+        y: 2 * root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "الإغلاق عند مغادرة المؤشر" : "Close on pointer leave";
+         accent: root.accent;
+        checked <=> root.options.close-on-leave;
+        updated => { root.updated(); }
+    }
+    DurationRow {
+        y: 3 * root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "تأخير الإغلاق" : "Close delay";
+        hint: root.arabic ? "بعد مغادرة المؤشر للجزيرة." : "After the pointer leaves.";
+        disabled: !root.options.close-on-leave;
+        accent: root.accent; maximum: 3000;
+        milliseconds <=> root.options.close-delay-ms;
         updated => { root.updated(); }
     }
 }

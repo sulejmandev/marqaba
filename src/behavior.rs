@@ -90,6 +90,7 @@ impl State {
             self.inside = inside;
             self.pending = match (inside, self.expanded) {
                 (true, false) if self.options.open_on_hover => Some(Action::Expand),
+                (false, true) if self.options.close_on_leave => Some(Action::Collapse),
                 _ => None,
             };
         }
@@ -99,6 +100,7 @@ impl State {
         self.options = options.normalized();
         match self.pending {
             Some(Action::Expand) if !options.open_on_hover => self.pending = None,
+            Some(Action::Collapse) if !options.close_on_leave => self.pending = None,
             _ => {}
         }
     }
@@ -238,5 +240,32 @@ mod tests {
         state.hover(false);
         state.hover(true);
         assert_eq!(state.pending, Some(Action::Expand));
+    }
+
+    #[test]
+    fn active_delays_follow_settings_and_cancel_when_disabled() {
+        let mut state = State::default();
+        state.configure(Behavior {
+            open_on_hover: true,
+            ..Behavior::default()
+        });
+        state.hover(true);
+        state.configure(Behavior {
+            hover_delay_ms: 0,
+            ..state.options
+        });
+        assert_eq!(state.delay(), Some((Action::Expand, Duration::ZERO)));
+        state.configure(Behavior::default());
+        assert_eq!(state.pending, None);
+        state.configure(Behavior {
+            close_on_leave: true,
+            close_on_outside: false,
+            ..state.options
+        });
+        state.expanded(true);
+        state.hover(false);
+        assert_eq!(state.pending, Some(Action::Collapse));
+        state.configure(Behavior::default());
+        assert_eq!(state.pending, None);
     }
 }
