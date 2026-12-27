@@ -2282,12 +2282,14 @@ dependencies = [
  "async-channel",
  "chrono",
  "directories",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "slint",
  "windows",
  "windows-core",
  "windows-sys 0.61.2",
+ "x11rb",
 ]
 
 [[package]]

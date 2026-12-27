@@ -17,6 +17,7 @@ mod desktop;
 mod displays;
 mod drop_input;
 mod feed;
+mod hotkeys;
 mod instance;
 mod placement;
 mod settings;

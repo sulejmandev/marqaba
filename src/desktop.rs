@@ -4,6 +4,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 pub enum Command {
     Ready,
+    Shortcut(crate::hotkeys::Action),
     Pause(i32),
     Dashboard,
     Configure(Box<Settings>),
@@ -18,24 +19,74 @@ struct Desktop {
     hosts: Vec<Host>,
     visibility: crate::visibility::Controller,
     paused: bool,
+    manually_hidden: bool,
+    shortcuts: crate::hotkeys::Manager,
+    shortcut_error: String,
 }
 
 impl Desktop {
+    fn shortcut(&mut self, action: crate::hotkeys::Action) {
+        use crate::hotkeys::Action;
+        let index = displays::pointer()
+            .and_then(|point| {
+                let screen = self.screens.iter().find(|s| s.contains(point))?;
+                self.hosts
+                    .iter()
+                    .position(|host| host.display_id == screen.id)
+            })
+            .unwrap_or(0);
+        let host = &self.hosts[index];
+        match action {
+            Action::Dashboard => self.process(Command::Dashboard),
+            Action::Visibility => {
+                if self.visibility.paused() {
+                    self.visibility.pause(0);
+                    self.manually_hidden = false;
+                } else {
+                    self.manually_hidden = !self.manually_hidden;
+                }
+                self.update_visibility();
+            }
+            _ if host.hidden => {}
+            Action::Toggle => host.ui.invoke_toggle(),
+            Action::Cancel => {
+                if host.ui.get_expanded() {
+                    host.ui.invoke_toggle();
+                }
+            }
+            Action::Next => host.ui.invoke_next_activity(),
+            Action::Previous => host.ui.invoke_previous_activity(),
+        }
+    }
+
     fn process(&mut self, command: Command) {
         match command {
+            Command::Shortcut(action) => self.shortcut(action),
             Command::Ready => self.refresh(false),
             Command::Pause(minutes) => {
                 self.visibility.pause(minutes);
+                self.manually_hidden = false;
                 self.update_visibility();
             }
             Command::Dashboard => {
                 if let Err(error) = self.panel.open(self.commands.clone(), &self.settings) {
                     self.hosts[0].ui.set_filename(error.to_string().into());
                 }
+                self.panel.notify(&format!(
+                    "paused {}",
+                    self.visibility.paused() || self.manually_hidden
+                ));
                 self.panel
-                    .notify(&format!("paused {}", self.visibility.paused()));
+                    .notify(&format!("shortcuts {}", self.shortcut_error));
             }
             Command::Configure(next) => {
+                if self.settings.arabic != next.arabic || !self.shortcut_error.is_empty() {
+                    self.shortcut_error = self
+                        .shortcuts
+                        .apply(&crate::hotkeys::Hotkeys::default(), next.arabic);
+                    self.panel
+                        .notify(&format!("shortcuts {}", self.shortcut_error));
+                }
                 self.settings = *next;
                 self.refresh(true);
             }
@@ -124,15 +175,16 @@ impl Desktop {
         if state.resumed {
             self.refresh(true);
         }
-        if self.paused != self.visibility.paused() {
-            self.paused = self.visibility.paused();
+        let paused = self.visibility.paused() || self.manually_hidden;
+        if self.paused != paused {
+            self.paused = paused;
             self.panel.notify(&format!("paused {}", self.paused));
         }
         for host in &mut self.hosts {
             let Some(screen) = self.screens.iter().find(|s| s.id == host.display_id) else {
                 continue;
             };
-            let hide = state.hidden_at(screen.x, screen.y);
+            let hide = self.manually_hidden || state.hidden_at(screen.x, screen.y);
             if hide != host.hidden {
                 if host
                     .ui
@@ -171,6 +223,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::load();
     let (commands, events) = async_channel::unbounded();
     let first = Host::new(&settings, commands.clone())?;
+    let sender = commands.clone();
+    let mut shortcuts = crate::hotkeys::Manager::new(move |key| {
+        let _ = sender.try_send(Command::Shortcut(key));
+    });
+    let shortcut_error = shortcuts.apply(&crate::hotkeys::Hotkeys::default(), settings.arabic);
     let app = Rc::new(RefCell::new(Desktop {
         commands,
         panel: dashboard::Panel::default(),
@@ -179,6 +236,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         hosts: vec![first],
         visibility: Default::default(),
         paused: false,
+        manually_hidden: false,
+        shortcuts,
+        shortcut_error,
     }));
     let weak = Rc::downgrade(&app);
     slint::spawn_local(async move {

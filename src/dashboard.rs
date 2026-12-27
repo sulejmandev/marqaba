@@ -254,6 +254,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
             if weak
                 .upgrade_in_event_loop(move |ui| {
+                    if let Some(error) = line.strip_prefix("shortcuts ") {
+                        ui.set_hotkey_error(error.into());
+                        return;
+                    }
                     if let Some(status) = line.strip_prefix("paused ") {
                         ui.set_paused(status == "true");
                         return;
