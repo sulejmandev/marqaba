@@ -364,6 +364,20 @@ export component Island inherits Window {
                     clear => {root.agenda-clear();}
                     close => {root.navigate(0);}
                 }
+                if root.page == 5 && !root.hovering-file: Rectangle {
+                    background: pane.card; border-radius: 14*root.unit;
+                    Text {
+                        y: 23*root.unit; height: 32*root.unit; color: pane.fg; font-size: 16*root.unit;
+                        horizontal-alignment: center; font-weight: 600;
+                        text: root.arabic ? "مساحات العمل" : "Workspaces";
+                    }
+                    for title[i] in (root.arabic ? ["التركيز", "الموسيقى", "الملفات", "المهام"] : ["Focus", "Media", "Files", "Tasks"]): Action {
+                        x: parent.width/2 + ((root.arabic ? 3 - i : i)*128 - 251)*root.unit; y: 77*root.unit;
+                        width: 118*root.unit; height: 43*root.unit; font: 13*root.unit;
+                        label: title;
+                        activate => {root.navigate(i == 0 ? 10 : i == 1 ? 1 : i == 2 ? 4 : 7);}
+                    }
+                }
                 if root.page == 4 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
                     Path {
