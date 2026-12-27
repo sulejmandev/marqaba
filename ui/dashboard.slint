@@ -372,7 +372,7 @@ export component Dashboard inherits Window {
                         x: 16px + root.position-index * (parent.width - self.width - 32px) / 2;
                         width: self.compact-width + 2 * self.shoulder; height: self.compact-height;
                         island-bar := IslandBar {
-                            width: surface.content-width; u: surface.u;
+                            width: surface.content-width; u: surface.u; light: surface.light;
                             assistant: root.assistant; motion: root.motion;
                             accent: root.accent; clock: root.clock; arabic: root.arabic;
                         }

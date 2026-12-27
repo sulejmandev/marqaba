@@ -27,6 +27,7 @@ component Meter inherits Rectangle {
 // Fits the name slot in IslandBar and leaves its click target to the host.
 export component ActivityCompact inherits Rectangle {
     in property <ActivityView> activity;
+    in property <bool> light;
     in property <length> u: 1px;
     in property <bool> arabic;
     in property <color> accent;
@@ -46,7 +47,7 @@ export component ActivityCompact inherits Rectangle {
         width: max(0px, parent.width - (root.progress ? 4 : 15) * root.u);
         height: 24 * root.u;
         text: root.activity.title;
-        color: root.activity.attention ? #ffc766 : #ffffff;
+        color: root.light ? #14151b : root.activity.attention ? #ffc766 : #ffffff;
         font-size: 13 * root.u; font-weight: 600;
         horizontal-alignment: root.arabic ? right : left;
         vertical-alignment: center;
@@ -62,6 +63,7 @@ export component ActivityCompact inherits Rectangle {
 component ActivityButton inherits Rectangle {
     in property <string> label;
     in property <string> glyph;
+    in property <bool> light;
     in property <length> u;
     callback activate;
     width: 31 * u; height: 34 * u;
@@ -70,7 +72,7 @@ component ActivityButton inherits Rectangle {
     Path {
         width: 16 * root.u; height: 16 * root.u;
         viewbox-width: 16; viewbox-height: 16;
-        stroke: #eeeef6; stroke-width: 1.7 * root.u;
+        stroke: root.light ? #23242b : #eeeef6; stroke-width: 1.7 * root.u;
         commands: root.glyph;
     }
     touch := TouchArea {
@@ -83,6 +85,7 @@ component ActivityButton inherits Rectangle {
 // Replaces just the 65-unit preview card, preserving the shell's actions.
 export component ActivityDetails inherits Rectangle {
     in property <ActivityView> activity;
+    in property <bool> light;
     in property <length> u: 1px;
     in property <bool> arabic;
     in property <color> accent;
@@ -108,14 +111,14 @@ export component ActivityDetails inherits Rectangle {
             y: 7 * root.u; height: 22 * root.u; width: parent.width;
             text: root.activity.title;
             font-size: 15 * root.u; font-weight: 600;
-            color: root.activity.attention ? #ffc766 : #fafafa;
+            color: root.light ? #14151b : root.activity.attention ? #ffc766 : #fafafa;
             horizontal-alignment: root.arabic ? right : left;
             vertical-alignment: center; overflow: elide;
         }
         Text {
             y: 29 * root.u; height: 21 * root.u; width: parent.width;
             text: root.activity.detail;
-            font-size: 13 * root.u; color: #bcbdcc;
+            font-size: 13 * root.u; color: root.light ? #363841 : #bcbdcc;
             horizontal-alignment: root.arabic ? right : left;
             vertical-alignment: center; overflow: elide;
         }
@@ -133,7 +136,7 @@ export component ActivityDetails inherits Rectangle {
             width: 103 * root.u; height: parent.height;
             background: transparent;
             ActivityButton {
-                x: root.arabic ? parent.width - self.width : 0; u: root.u;
+                light: root.light;                x: root.arabic ? parent.width - self.width : 0; u: root.u;
                 label: root.arabic ? "النشاط السابق" : "Previous activity";
                 glyph: root.arabic ? "M6 3 L11 8 L6 13" : "M10 3 L5 8 L10 13";
                 activate => { root.previous(); }
@@ -141,19 +144,19 @@ export component ActivityDetails inherits Rectangle {
             Text {
                 width: 41 * root.u; height: parent.height;
                 text: root.activity.position + "/" + root.activity.count;
-                color: #bcbdcc; font-size: 11 * root.u;
+                color: root.light ? #363841 : #bcbdcc; font-size: 11 * root.u;
                 horizontal-alignment: center; vertical-alignment: center;
                 overflow: elide;
             }
             ActivityButton {
-                x: root.arabic ? 0 : parent.width - self.width; u: root.u;
+                light: root.light;                x: root.arabic ? 0 : parent.width - self.width; u: root.u;
                 label: root.arabic ? "النشاط التالي" : "Next activity";
                 glyph: root.arabic ? "M10 3 L5 8 L10 13" : "M6 3 L11 8 L6 13";
                 activate => { root.next(); }
             }
         }
         ActivityButton {
-            x: root.arabic ? 0 : parent.width - self.width; u: root.u;
+                light: root.light;            x: root.arabic ? 0 : parent.width - self.width; u: root.u;
             label: root.arabic ? "إخفاء النشاط" : "Dismiss activity";
             glyph: "M3 3 L13 13 M13 3 L3 13";
             activate => { root.dismiss(); }

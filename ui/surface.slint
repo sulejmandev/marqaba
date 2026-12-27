@@ -32,9 +32,14 @@ export component IslandSurface inherits Rectangle {
     out property <length> content-width: self.width - 2 * shoulder;
     out property <length> shoulder: notch ? 12 * u : 0px;
     out property <length> radius: (notch ? 18 * u : min(26 * u, compact-height / 2)) * appearance.roundness / 100;
-    private property <brush> fill-brush: #111119.with-alpha(alpha);
-    private property <color> rim: highlight ? accent : transparent;
-    private property <length> rim-width: highlight ? 2px : 0px;
+    out property <bool> light: appearance.material == Material.light;
+    private property <bool> glass: appearance.material == Material.glass;
+    private property <color> tint: light ? #f8f9fc : glass ? #263142 : #111119;
+    private property <color> base: tint.with-alpha(alpha);
+    private property <color> rim: highlight ? accent : glass ? #ffffff44 : transparent;
+    private property <length> rim-width: highlight ? 2px : glass ? 1px : 0px;
+
+    private property <brush> fill-brush: glass ? @linear-gradient(180deg, #54647a.with-alpha(alpha), base) : base;
     background: transparent;
 
     if root.notch: Path {

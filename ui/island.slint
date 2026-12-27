@@ -114,6 +114,7 @@ export component Action inherits Rectangle {
 }
 
 export component IslandBar inherits Rectangle {
+    in property <bool> light;
     in property <ActivityView> activity;
     in property <length> u: 1px;
     in property <bool> arabic;
@@ -133,22 +134,22 @@ export component IslandBar inherits Rectangle {
     if root.activity.count > 0 && !root.expanded: ActivityCompact {
         x: (root.assistant == Assistant.hidden ? 22 : 62)*root.u;
         width: parent.width - self.x - 98*root.u;
-        activity: root.activity; u: root.u; arabic: root.arabic; accent: root.accent;
+        light: root.light; activity: root.activity; u: root.u; arabic: root.arabic; accent: root.accent;
     }
     if root.activity.count == 0 || root.expanded: Text {
         x: (root.assistant == Assistant.hidden ? 22 : 62)*root.u;
         y: 0; height: 54*root.u; width: parent.width - self.x - 98*root.u;
         horizontal-alignment: left; vertical-alignment: center;
-        color: #ffffff; font-size: (root.arabic ? 18 : 13)*root.u; font-weight: 700;
+        color: root.light ? #12151b : #ffffff; font-size: (root.arabic ? 18 : 13)*root.u; font-weight: 700;
         text: root.arabic ? "مرقبة" : "Marqaba";
     }
     Rectangle {
         x: parent.width - 99*root.u; y: 18*root.u;
-        background: #ffffff36; width: 1px; height: 18*root.u;
+        background: root.light ? #10141a30 : #ffffff36; width: 1px; height: 18*root.u;
     }
     Text {
         x: parent.width - 93*root.u; y: 0; height: 54*root.u; width: 60*root.u;
-        text: root.clock; color: #edeaf1;
+        text: root.clock; color: root.light ? #191c23 : #edeaf1;
         horizontal-alignment: center; vertical-alignment: center; font-size: 15*root.u; font-weight: 600;
     }
     Path {
@@ -207,7 +208,7 @@ export component Island inherits Window {
         appearance: root.appearance; progress: root.progress; base-width: bar.compact-width;
         highlight: root.hovering-file; accent: root.accent;
         bar := IslandBar {
-            activity: root.activity;
+            activity: root.activity; light: surface.light;
             y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
             accent: root.accent; assistant: root.assistant; motion: root.motion;
             clock: root.clock; arabic: root.arabic; expanded: root.expanded;
@@ -228,6 +229,7 @@ export component Island inherits Window {
             opacity: root.progress;
             background: transparent;
             if root.activity.count > 0 && !root.hovering-file: ActivityDetails {
+                light: surface.light;
                 y: 0; width: parent.width;
                 u: root.u; activity: root.activity; arabic: root.arabic; accent: root.accent;
                 previous => { root.previous-activity(); }
@@ -242,7 +244,7 @@ export component Island inherits Window {
                 border-width: 1px;
                 Text {
                     y: 9*root.u; height: 21*root.u; width: parent.width;
-                    horizontal-alignment: center; color: #fafafa; font-size: 15*root.u; font-weight: 600;
+                    horizontal-alignment: center; color: surface.light ? #11141c : #fafafa; font-size: 15*root.u; font-weight: 600;
                     text: root.hovering-file ? (root.arabic ? "أفلت الملف هنا" : "Release to preview")
                         : root.filename != "" ? (root.arabic ? "معاينة الملف" : "File preview")
                         : (root.arabic ? "اسحب ملفًا إلى الجزيرة" : "Drop a file on the island");
@@ -250,7 +252,7 @@ export component Island inherits Window {
                 Text {
                     text: root.filename != "" ? root.filename : (root.arabic ? "لعرض اسمه فقط" : "Preview its name only");
                     x: 16*root.u; y: 32*root.u; width: parent.width - 32*root.u; height: 22*root.u;
-                    color: #bcbdcc; font-size: 13*root.u; horizontal-alignment: center; overflow: elide;
+                    color: surface.light ? #393e48 : #bcbdcc; font-size: 13*root.u; horizontal-alignment: center; overflow: elide;
                 }
             }
             Action {
