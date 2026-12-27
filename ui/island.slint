@@ -1,3 +1,4 @@
+import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
 import { IslandToolbar } from "toolbar.slint";
@@ -311,8 +312,23 @@ export component Island inherits Window {
                         font-size: 15*root.unit; color: pane.fg;
                     }
                 }
+                private property <[int]> cards: [0,1];
+                private property <[int]> actions: [];
+                private property <bool> sidebar: root.page == 0 && (cards.length > 0 || actions.length > 0);
+                private property <length> side-width: 205*root.unit;
+                if pane.sidebar && !root.hovering-file: HomeCards {
+                    x: parent.width - self.width; y: 0; width: pane.side-width;
+                    height: parent.height - (pane.actions.length > 0 ? 31*root.unit : 0px);
+                    u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
+                    cards: pane.cards; power-label: root.power-label; power-detail: root.power-detail;
+                    percent: root.power-percent; charging: root.charging;
+                    meeting-title: root.meeting-title; meeting-detail: root.meeting-detail;
+                    meeting-time: root.meeting-time; joinable: root.meeting-joinable;
+                    calendar => {root.navigate(9);}
+                    join => {root.agenda-join();}
+                }
                 if (root.page == 0 || root.page == 1) && !root.hovering-file: Player {
-                    x: 0; width: parent.width; height: parent.height;
+                    x: 0; width: parent.width - (pane.sidebar ? pane.side-width + 10*root.unit : 0px); height: parent.height;
                     u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                     available: root.media-available; playing: root.media-playing;
                     track: root.media-title; artist: root.media-artist; artwork: root.media-art;
