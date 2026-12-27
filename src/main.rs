@@ -2,10 +2,13 @@
 
 slint::slint! {
     #[edition = "1.19"]
+    export { ActivityView } from "ui/activity.slint";
     export { Assistant, Island } from "ui/island.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
+mod activity;
 mod dashboard;
+mod feed;
 mod placement;
 mod settings;
 
@@ -48,8 +51,7 @@ fn apply(ui: &Island, settings: Settings) {
     placement::place(ui);
 }
 
-fn toggle(ui: &Island, animation: &Rc<Timer>) {
-    let opening = !ui.get_expanded();
+fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     ui.set_expanded(opening);
     let start = ui.get_progress();
     let end = if opening { 1.0 } else { 0.0 };
@@ -77,7 +79,11 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     let animation = Rc::new(Timer::default());
     let weak = ui.as_weak();
 
-    ui.on_toggle(move || toggle(&weak.unwrap(), &animation));
+    ui.on_animate(move |opening| animate(&weak.unwrap(), &animation, opening));
+    let feed = feed::Feed::bind(&ui);
+    let weak = ui.as_weak();
+    let toggle_feed = feed.clone();
+    ui.on_toggle(move || toggle_feed.toggle(&weak.unwrap()));
 
     let panel = RefCell::new(dashboard::Panel::default());
     let weak = ui.as_weak();
@@ -102,16 +108,15 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
         };
         match event {
             WindowEvent::DroppedFile(path) => {
-                ui.set_hovering_file(false);
                 if let Some(name) = path.file_name() {
-                    ui.set_filename(name.to_string_lossy().as_ref().into());
-                }
-                if !ui.get_expanded() {
-                    ui.invoke_toggle();
+                    let title = if ui.get_arabic() { "ملف" } else { "File" };
+                    feed.preview(&ui, title, name.to_string_lossy());
+                } else {
+                    feed.hover(&ui, false);
                 }
             }
-            WindowEvent::HoveredFile(_) => ui.set_hovering_file(true),
-            WindowEvent::HoveredFileCancelled => ui.set_hovering_file(false),
+            WindowEvent::HoveredFile(_) => feed.hover(&ui, true),
+            WindowEvent::HoveredFileCancelled => feed.hover(&ui, false),
             WindowEvent::ScaleFactorChanged { .. } => {
                 let weak = ui.as_weak();
                 slint::Timer::single_shot(Duration::ZERO, move || {

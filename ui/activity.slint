@@ -1,0 +1,162 @@
+// One projection of the selected activity, shared by both island sizes.
+// A negative percent means there is no progress to display.
+export struct ActivityView {
+    title: string,
+    detail: string,
+    percent: int,
+    attention: bool,
+    position: int,
+    count: int,
+}
+
+component Meter inherits Rectangle {
+    in property <int> percent;
+    in property <color> accent;
+    in property <bool> arabic;
+    border-radius: self.height / 2;
+    background: #ffffff24;
+    Rectangle {
+        width: parent.width * clamp(root.percent, 0, 100) / 100;
+        x: root.arabic ? parent.width - self.width : 0;
+        height: parent.height;
+        border-radius: parent.border-radius;
+        background: root.accent;
+    }
+}
+
+// Fits the name slot in IslandBar and leaves its click target to the host.
+export component ActivityCompact inherits Rectangle {
+    in property <ActivityView> activity;
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <color> accent;
+    height: 54 * u;
+    background: transparent;
+    private property <bool> progress: activity.percent >= 0;
+
+    if !root.progress: Rectangle {
+        width: 7 * root.u; height: self.width;
+        x: root.arabic ? parent.width - self.width - 3 * root.u : 0;
+        border-radius: self.width / 2;
+        background: root.activity.attention ? #ffc766 : root.accent;
+    }
+    Text {
+        x: root.progress || root.arabic ? 0 : 12 * root.u;
+        y: (root.progress ? 9 : 15) * root.u;
+        width: max(0px, parent.width - (root.progress ? 4 : 15) * root.u);
+        height: 24 * root.u;
+        text: root.activity.title;
+        color: root.activity.attention ? #ffc766 : #ffffff;
+        font-size: 13 * root.u; font-weight: 600;
+        horizontal-alignment: root.arabic ? right : left;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.progress: Meter {
+        x: 0; y: 36 * root.u;
+        width: max(0px, parent.width - 5 * root.u); height: 3 * root.u;
+        accent: root.accent; percent: root.activity.percent; arabic: root.arabic;
+    }
+}
+
+component ActivityButton inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <length> u;
+    callback activate;
+    width: 31 * u; height: 34 * u;
+    border-radius: 10 * u;
+    background: touch.pressed ? #ffffff32 : touch.has-hover ? #ffffff22 : #ffffff0c;
+    Path {
+        width: 16 * root.u; height: 16 * root.u;
+        viewbox-width: 16; viewbox-height: 16;
+        stroke: #eeeef6; stroke-width: 1.7 * root.u;
+        commands: root.glyph;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button; accessible-label: root.label;
+        clicked => { root.activate(); }
+    }
+}
+
+// Replaces just the 65-unit preview card, preserving the shell's actions.
+export component ActivityDetails inherits Rectangle {
+    in property <ActivityView> activity;
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <color> accent;
+    callback previous;
+    callback next;
+    callback dismiss;
+
+    height: 65 * u;
+    border-radius: 14 * u;
+    background: activity.attention ? #ffc76612 : #ffffff0e;
+    border-color: activity.attention ? #ffc76666 : #ffffff18;
+    border-width: 1px;
+    clip: true;
+    private property <bool> multiple: activity.count > 1;
+    private property <length> actions-width: (multiple ? 139 : 31) * u;
+
+    Rectangle {
+        x: root.arabic ? root.actions-width + 20 * root.u : 14 * root.u;
+        width: max(0px, parent.width - root.actions-width - 34 * root.u);
+        height: parent.height;
+        background: transparent;
+        Text {
+            y: 7 * root.u; height: 22 * root.u; width: parent.width;
+            text: root.activity.title;
+            font-size: 15 * root.u; font-weight: 600;
+            color: root.activity.attention ? #ffc766 : #fafafa;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center; overflow: elide;
+        }
+        Text {
+            y: 29 * root.u; height: 21 * root.u; width: parent.width;
+            text: root.activity.detail;
+            font-size: 13 * root.u; color: #bcbdcc;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center; overflow: elide;
+        }
+        if root.activity.percent >= 0: Meter {
+            x: 0; y: 53 * root.u; width: parent.width; height: 3 * root.u;
+            accent: root.accent; percent: root.activity.percent; arabic: root.arabic;
+        }
+    }
+    Rectangle {
+        x: root.arabic ? 9 * root.u : parent.width - self.width - 9 * root.u;
+        width: root.actions-width; height: 34 * root.u;
+        background: transparent;
+        if root.multiple: Rectangle {
+            x: root.arabic ? 36 * root.u : 0;
+            width: 103 * root.u; height: parent.height;
+            background: transparent;
+            ActivityButton {
+                x: root.arabic ? parent.width - self.width : 0; u: root.u;
+                label: root.arabic ? "النشاط السابق" : "Previous activity";
+                glyph: root.arabic ? "M6 3 L11 8 L6 13" : "M10 3 L5 8 L10 13";
+                activate => { root.previous(); }
+            }
+            Text {
+                width: 41 * root.u; height: parent.height;
+                text: root.activity.position + "/" + root.activity.count;
+                color: #bcbdcc; font-size: 11 * root.u;
+                horizontal-alignment: center; vertical-alignment: center;
+                overflow: elide;
+            }
+            ActivityButton {
+                x: root.arabic ? 0 : parent.width - self.width; u: root.u;
+                label: root.arabic ? "النشاط التالي" : "Next activity";
+                glyph: root.arabic ? "M10 3 L5 8 L10 13" : "M6 3 L11 8 L6 13";
+                activate => { root.next(); }
+            }
+        }
+        ActivityButton {
+            x: root.arabic ? 0 : parent.width - self.width; u: root.u;
+            label: root.arabic ? "إخفاء النشاط" : "Dismiss activity";
+            glyph: "M3 3 L13 13 M13 3 L3 13";
+            activate => { root.dismiss(); }
+        }
+    }
+}
