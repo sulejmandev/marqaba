@@ -1,0 +1,120 @@
+import { Icon, Label } from "controls.slint";
+
+component PerformanceOption inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> title;
+    in property <string> detail;
+    in property <string> glyph;
+    in property <bool> checked;
+    callback choose();
+
+    accessible-role: radio-button;
+    accessible-label: title + ". " + detail;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.choose(); }
+    forward-focus: keyboard;
+
+    border-radius: 8px;
+    border-width: keyboard.has-focus ? 2px : 1px;
+    border-color: keyboard.has-focus ? #ededed : checked ? accent : hit.has-hover ? #595959 : #353535;
+    background: checked ? accent.with-alpha(0.09) : hit.has-hover ? #242424 : #191919;
+
+    Icon {
+        width: 23px; height: 23px;
+        x: root.arabic ? parent.width - self.width - 19px : 19px;
+        glyph: root.glyph;
+        ink: root.checked ? root.accent : #bebebe;
+    }
+    Rectangle {
+        x: root.arabic ? 52px : 60px; width: parent.width - 112px;
+        height: 26px + description.preferred-height;
+        background: transparent;
+        Label {
+            x: 0; y: 0; width: parent.width; height: 22px;
+            arabic: root.arabic; text: root.title;
+            font-size: 15px; font-weight: 600;
+        }
+        description := Label {
+            x: 0; y: 26px; width: parent.width; height: self.preferred-height;
+            arabic: root.arabic; text: root.detail; wrap: word-wrap;
+            font-size: 13px; color: #b9b9b9;
+        }
+    }
+    Rectangle {
+        x: root.arabic ? 19px : parent.width - self.width - 19px;
+        width: 18px; height: 18px; border-radius: 9px;
+        border-width: 1.5px; border-color: root.checked ? #ededed : #888;
+        background: root.checked ? root.accent : transparent;
+        if root.checked: Rectangle {
+            width: 8px; height: 8px; border-radius: 4px;
+            background: #fff; border-width: 1px; border-color: #333;
+        }
+    }
+
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { keyboard.focus(); root.choose(); }
+    }
+    keyboard := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.choose();
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+export component PerformanceSettings inherits Rectangle {
+    in property <int> mode: 1;
+    in property <bool> arabic;
+    in property <color> accent;
+    callback select-mode(int);
+
+    min-width: 610px;
+    min-height: 444px;
+    background: transparent;
+    private property <length> step: clamp((self.height - 102px) / 3, 114px, 136px);
+
+    Label {
+        x: 0; y: 0; width: parent.width; height: 24px;
+        arabic: root.arabic; font-weight: 600;
+        text: root.arabic ? "وضع الأداء" : "Performance mode";
+    }
+    for option[i] in [
+        {
+            title: root.arabic ? "اقتصادي" : "Eco",
+            detail: root.arabic ? "يوقف حركة المساعد وتمويه الخلفية مؤقتًا، ويقلّل عدد مرات التحقق من الشاشات."
+                : "Pauses assistant motion and backdrop blur, and checks for display changes less often.",
+            glyph: "M5 18C0 7 12 4 21 3C21 14 17 23 5 18Z M3 21L15 10"
+        },
+        {
+            title: root.arabic ? "متوازن (افتراضي)" : "Balanced (default)",
+            detail: root.arabic ? "يستخدم التوقيت المعتاد لحركة الجزيرة وتتبّع المؤشر، ويحافظ على المؤثرات التي اخترتها."
+                : "Uses standard animation and pointer tracking intervals with your chosen effects.",
+            glyph: "M3 7H8 M13 7H21 M3 17H12 M17 17H21 M13 7A2.5 2.5 0 1 1 8 7A2.5 2.5 0 1 1 13 7 M17 17A2.5 2.5 0 1 1 12 17A2.5 2.5 0 1 1 17 17"
+        },
+        {
+            title: root.arabic ? "سلس" : "Smooth",
+            detail: root.arabic ? "يزيد عدد الإطارات أثناء فتح الجزيرة وإغلاقها ويتتبّع المؤشر بسرعة أكبر. قد يستهلك طاقة أكثر."
+                : "Draws more frames as the island opens and closes, and follows the pointer faster. May use more power.",
+            glyph: "M4 18A10 10 0 1 1 20 18H4Z M12 15L17 8 M6 12H8 M12 5V7"
+        }
+    ]: PerformanceOption {
+        x: 0; y: 38px + i * root.step; width: parent.width; height: root.step - 10px;
+        arabic: root.arabic; accent: root.accent;
+        title: option.title; detail: option.detail; glyph: option.glyph;
+        checked: root.mode == i;
+        choose => { if root.mode != i { root.select-mode(i); } }
+    }
+
+    Label {
+        x: 0; y: 38px + root.step * 3; width: parent.width; height: 50px;
+        arabic: root.arabic; wrap: word-wrap; font-size: 13px; color: #aaa;
+        text: root.arabic ? "تبقى إعدادات الحركة والتمويه محفوظة. عند مغادرة الوضع الاقتصادي، تعود المؤثرات التي فعّلتها فقط."
+            : "Your motion and blur settings stay saved. Leaving Eco restores only the effects you enabled.";
+    }
+}

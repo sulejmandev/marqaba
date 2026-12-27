@@ -28,6 +28,7 @@ mod island_layout;
 mod media;
 mod notifications;
 mod overview;
+mod performance;
 mod placement;
 mod power;
 mod settings;
@@ -65,7 +66,10 @@ fn configure(ui: &Island, settings: &Settings) {
         ui.set_notice("".into());
     }
     ui.set_island_layout((&settings.island_layout).into());
-    ui.set_appearance((&settings.appearance).into());
+    let mut appearance = SurfaceStyle::from(&settings.appearance);
+    appearance.blur = settings.performance.effective_blur(appearance.blur);
+    ui.set_appearance(appearance);
+    ui.set_frame_ms(settings.performance.frame_ms());
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
@@ -75,7 +79,7 @@ fn configure(ui: &Island, settings: &Settings) {
     }
     ui.set_accent(settings.color());
     ui.set_assistant(settings.assistant);
-    ui.set_motion(settings.motion);
+    ui.set_motion(settings.performance.effective_motion(settings.motion));
     ui.set_gap(settings.gap);
     ui.set_notch(settings.notch);
     ui.set_position_index(settings.position);
@@ -89,7 +93,7 @@ fn apply(ui: &Island, settings: &Settings) {
     configure(ui, settings);
     placement::refresh_outline(ui);
     ui.window()
-        .with_winit_window(|window| appearance::apply_backdrop(window, settings.appearance.blur));
+        .with_winit_window(|window| appearance::apply_backdrop(window, ui.get_appearance().blur));
 }
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
@@ -106,18 +110,22 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     let epoch = Instant::now();
     let weak = ui.as_weak();
     let active = Rc::downgrade(animation);
-    animation.start(TimerMode::Repeated, Duration::from_millis(16), move || {
-        let Some(ui) = weak.upgrade() else { return };
-        let t = (epoch.elapsed().as_secs_f32() / duration).min(1.0);
-        let eased = 1.0 - (1.0 - t).powi(3);
-        ui.set_progress(start + (end - start) * eased);
-        placement::place(&ui);
-        if t >= 1.0
-            && let Some(timer) = active.upgrade()
-        {
-            timer.stop();
-        }
-    });
+    animation.start(
+        TimerMode::Repeated,
+        Duration::from_millis(ui.get_frame_ms() as u64),
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let t = (epoch.elapsed().as_secs_f32() / duration).min(1.0);
+            let eased = 1.0 - (1.0 - t).powi(3);
+            ui.set_progress(start + (end - start) * eased);
+            placement::place(&ui);
+            if t >= 1.0
+                && let Some(timer) = active.upgrade()
+            {
+                timer.stop();
+            }
+        },
+    );
 }
 
 struct Host {

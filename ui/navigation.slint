@@ -1,7 +1,7 @@
 import { Label, Icon } from "controls.slint";
 import { MarqabaMark } from "island.slint";
 
-export enum Page { overview, island, layout, displays, visibility, shortcuts, settings, about, notifications, preview, themes }
+export enum Page { overview, island, layout, displays, visibility, shortcuts, settings, about, notifications, preview, themes, performance }
 
 struct Destination { destination: Page, name: string, glyph: string }
 
@@ -86,6 +86,7 @@ export component Navigation inherits Rectangle {
         { destination: Page.visibility, name: root.arabic ? "الظهور" : "Visibility", glyph: "M2 12Q12 -3 22 12Q12 27 2 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12" },
         { destination: Page.shortcuts, name: root.arabic ? "الاختصارات" : "Shortcuts", glyph: "M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5Z M5 9H7 M9 9H11 M13 9H15 M17 9H19 M5 12H7 M9 12H11 M13 12H15 M17 12H19 M8 15H16" },
         { destination: Page.notifications, name: root.arabic ? "الإشعارات" : "Notifications", glyph: "M4 15C6 13 5 11 6 7A6 6 0 0 1 18 7C19 11 18 13 20 15Q22 18 19 18H5Q2 18 4 15 M10 21Q12 23 14 21" },
+        { destination: Page.performance, name: root.arabic ? "الأداء" : "Performance", glyph: "M4 18A10 10 0 1 1 20 18H4Z M12 15L17 8 M6 12H8 M12 5V7" },
         { destination: Page.settings, name: root.arabic ? "الإعدادات" : "Settings", glyph: "M10 2H14L15 5L17 6L20 5L22 9L20 11V13L22 15L20 19L17 18L15 19L14 22H10L9 19L7 18L4 19L2 15L4 13V11L2 9L4 5L7 6L9 5Z M15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 1 1 15.5 12" }
     ];
     private property <length> row-height: min(40px, (self.height - 184px) / max(1,destinations.length));

@@ -1,3 +1,4 @@
+import { PerformanceSettings } from "performance.slint";
 import { ThemeList, ThemeSettings } from "themes.slint";
 import { LivePreview } from "live-preview.slint";
 import { Overview } from "overview.slint";
@@ -48,6 +49,7 @@ export component Dashboard inherits Window {
     callback save-theme(string);
     callback apply-theme(int);
     callback delete-theme(int);
+    in-out property <int> performance: 1;
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -92,6 +94,7 @@ export component Dashboard inherits Window {
         page == Page.notifications ? (arabic ? "الإشعارات" : "Notifications") :
         page == Page.preview ? (arabic ? "معاينة مباشرة" : "Live preview") :
         page == Page.themes ? (arabic ? "الثيمات" : "Themes") :
+        page == Page.performance ? (arabic ? "الأداء" : "Performance") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -298,7 +301,7 @@ export component Dashboard inherits Window {
                 arabic: root.arabic; accent: root.accent; assistant: root.assistant;
                 appearance: root.appearance; island-layout: root.island-layout; clock: root.clock;
                 size-pct: root.size-pct; transparency: root.transparency; notch: root.notch;
-                motion: root.motion; position-index: root.position-index; gap: root.gap;
+                motion: root.motion && root.performance != 0; position-index: root.position-index; gap: root.gap;
             }
             if root.page == Page.themes: ThemeSettings {
                 width: rows.width; height: rows.height - 12px;
@@ -307,6 +310,11 @@ export component Dashboard inherits Window {
                 save-theme(name) => {root.save-theme(name);}
                 apply-theme(index) => {root.apply-theme(index);}
                 delete-theme(index) => {root.delete-theme(index);}
+            }
+            if root.page == Page.performance: PerformanceSettings {
+                width: rows.width; height: rows.height - 8px;
+                mode: root.performance; arabic: root.arabic; accent: root.accent;
+                select-mode(i) => { root.performance = i; root.updated(); }
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {
@@ -399,7 +407,7 @@ export component Dashboard inherits Window {
                         width: self.compact-width + 2 * self.shoulder; height: self.compact-height;
                         island-bar := IslandBar {
                             width: surface.content-width; u: surface.u; light: surface.light;
-                            assistant: root.assistant; motion: root.motion;
+                            assistant: root.assistant; motion: root.motion && root.performance != 0;
                             accent: root.accent; clock: root.clock; arabic: root.arabic;
                         }
                     }

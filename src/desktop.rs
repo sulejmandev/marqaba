@@ -1,10 +1,6 @@
 use crate::{Host, dashboard, displays, instance, settings::Settings};
 use slint::{ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor};
-use std::{
-    cell::RefCell,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{cell::RefCell, rc::Rc, time::Instant};
 
 pub enum Command {
     Ready,
@@ -125,6 +121,10 @@ impl Desktop {
                     self.shortcut_error = self.shortcuts.apply(&next.hotkeys, next.arabic);
                     self.panel
                         .notify(&format!("shortcuts {}", self.shortcut_error));
+                }
+                if self.settings.performance != next.performance {
+                    self.mouse
+                        .set_interval(next.performance.pointer_follow_interval());
                 }
                 self.settings = *next;
                 self.refresh(true);
@@ -254,7 +254,13 @@ impl Desktop {
                 }
                 host.hidden = hide;
                 host.ui.set_suspended(hide);
-                host.ui.set_motion(!hide && self.settings.motion);
+                host.ui.set_motion(
+                    !hide
+                        && self
+                            .settings
+                            .performance
+                            .effective_motion(self.settings.motion),
+                );
                 if !hide {
                     crate::placement::refresh_outline(&host.ui);
                     host.ui.window().request_redraw();
@@ -267,7 +273,7 @@ impl Desktop {
         // Device enumeration is much costlier than checking visibility and launch requests.
         if self
             .last_inventory
-            .is_none_or(|last| last.elapsed() >= Duration::from_secs(3))
+            .is_none_or(|last| last.elapsed() >= self.settings.performance.monitor_scan_interval())
         {
             self.refresh(false);
         }
@@ -307,6 +313,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(icon) = &mut tray {
         icon.update(settings.arabic, false, false);
     }
+    let performance = settings.performance;
     let app = Rc::new(RefCell::new(Desktop {
         tray,
         commands,
@@ -331,22 +338,28 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     })?;
     let desktop = Rc::downgrade(&app);
-    app.borrow()
-        .mouse
-        .start(TimerMode::Repeated, Duration::from_millis(180), move || {
+    app.borrow().mouse.start(
+        TimerMode::Repeated,
+        performance.pointer_follow_interval(),
+        move || {
             if let Some(desktop) = desktop.upgrade() {
                 desktop.borrow_mut().follow_mouse();
             }
-        });
+        },
+    );
     app.borrow().mouse.stop();
     let timer = Timer::default();
-    timer.start(TimerMode::Repeated, Duration::from_millis(750), move || {
-        let mut desktop = app.borrow_mut();
-        if instance.take_dashboard_request() {
-            desktop.process(Command::Dashboard);
-        }
-        desktop.tick();
-    });
+    timer.start(
+        TimerMode::Repeated,
+        performance.maintenance_tick(),
+        move || {
+            let mut desktop = app.borrow_mut();
+            if instance.take_dashboard_request() {
+                desktop.process(Command::Dashboard);
+            }
+            desktop.tick();
+        },
+    );
     slint::run_event_loop_until_quit()?;
     Ok(())
 }
