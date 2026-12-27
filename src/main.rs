@@ -12,12 +12,15 @@ mod activity;
 mod appearance;
 mod behavior;
 mod dashboard;
+mod desktop;
+mod displays;
 mod drop_input;
 mod feed;
 mod instance;
 mod placement;
 mod settings;
 
+use desktop::Command;
 use settings::Settings;
 use slint::{
     ComponentHandle, Timer, TimerMode,
@@ -55,8 +58,8 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.invoke_configure_behavior(settings.behavior.into());
 }
 
-fn apply(ui: &Island, settings: Settings) {
-    configure(ui, &settings);
+fn apply(ui: &Island, settings: &Settings) {
+    configure(ui, settings);
     placement::refresh_outline(ui);
     ui.window()
         .with_winit_window(|window| appearance::apply_backdrop(window, settings.appearance.blur));
@@ -90,130 +93,131 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     });
 }
 
-fn run_island() -> Result<(), Box<dyn std::error::Error>> {
-    let Some(instance) = instance::acquire()? else {
-        return Ok(());
-    };
-    let ui = Island::new()?;
-    let settings = Settings::load();
-    let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
-        if !ui.get_hovering_file() && ui.get_expanded() != (action == behavior::Action::Expand) {
-            ui.invoke_toggle();
-        }
-    });
-    let options = controller.clone();
-    ui.on_configure_behavior(move |value| options.configure(value.into()));
-    configure(&ui, &settings);
-    ui.set_clock(clock());
-    let animation = Rc::new(Timer::default());
-    let weak = ui.as_weak();
+struct Host {
+    #[cfg(windows)]
+    _drop_registration: Rc<RefCell<Option<drop_input::Registration>>>,
+    ui: Island,
+}
 
-    let behavior = controller.clone();
-    ui.on_animate(move |opening| {
-        behavior.expanded(opening);
-        animate(&weak.unwrap(), &animation, opening);
-    });
-    let feed = feed::Feed::bind(&ui);
-    let weak = ui.as_weak();
-    let toggle_feed = feed.clone();
-    ui.on_toggle(move || toggle_feed.toggle(&weak.unwrap()));
+impl Host {
+    fn new(
+        settings: &Settings,
+        commands: async_channel::Sender<Command>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let ui = Island::new()?;
 
-    let panel = RefCell::new(dashboard::Panel::default());
-    let weak = ui.as_weak();
-    ui.on_settings(move || {
-        let ui = weak.unwrap();
-        if let Err(err) = panel.borrow_mut().open(&ui, &Settings::load()) {
-            ui.set_filename(err.to_string().into());
-            return;
-        }
-        if ui.get_expanded() {
-            ui.invoke_toggle();
-        }
-    });
-    ui.on_exit_app(|| {
-        let _ = slint::quit_event_loop();
-    });
+        let controller = behavior::Controller::new(&ui, settings.behavior, |ui, action| {
+            if !ui.get_hovering_file() && ui.get_expanded() != (action == behavior::Action::Expand)
+            {
+                ui.invoke_toggle();
+            }
+        });
+        let options = controller.clone();
+        ui.on_configure_behavior(move |value| options.configure(value.into()));
+        configure(&ui, settings);
+        ui.set_clock(clock());
+        let animation = Rc::new(Timer::default());
+        let weak = ui.as_weak();
 
-    let weak = ui.as_weak();
-    let drop_target = ui.as_weak();
-    let on_drop = move |event| {
-        if let Some(ui) = drop_target.upgrade() {
-            feed.receive(&ui, event);
-        }
-    };
-    #[cfg(not(windows))]
-    let drops = drop_input::FileDrops::new(on_drop);
-    ui.window().on_winit_window_event(move |_, event| {
-        #[cfg(not(windows))]
-        drops.handle(event);
-        let Some(ui) = weak.upgrade() else {
-            return EventResult::Propagate;
+        let behavior = controller.clone();
+        ui.on_animate(move |opening| {
+            behavior.expanded(opening);
+            animate(&weak.unwrap(), &animation, opening);
+        });
+        let feed = feed::Feed::bind(&ui);
+        let weak = ui.as_weak();
+        let toggle_feed = feed.clone();
+        ui.on_toggle(move || toggle_feed.toggle(&weak.unwrap()));
+
+        let on_ready = commands.clone();
+        let weak = ui.as_weak();
+        ui.on_settings(move || {
+            let ui = weak.unwrap();
+            let _ = commands.try_send(Command::Dashboard);
+            if ui.get_expanded() {
+                ui.invoke_toggle();
+            }
+        });
+        ui.window().on_close_requested(|| {
+            let _ = slint::quit_event_loop();
+            slint::CloseRequestResponse::HideWindow
+        });
+        ui.on_exit_app(|| {
+            let _ = slint::quit_event_loop();
+        });
+
+        let weak = ui.as_weak();
+        let drop_target = ui.as_weak();
+        let on_drop = move |event| {
+            if let Some(ui) = drop_target.upgrade() {
+                feed.receive(&ui, event);
+            }
         };
-        match event {
-            WindowEvent::Focused(focused) => controller.focus(*focused),
-            WindowEvent::CursorEntered { .. } => controller.hover(true),
-            WindowEvent::CursorLeft { .. } => controller.hover(false),
-            WindowEvent::ScaleFactorChanged { .. } => {
-                let weak = ui.as_weak();
-                slint::Timer::single_shot(Duration::ZERO, move || {
-                    if let Some(ui) = weak.upgrade() {
-                        placement::place(&ui);
+        #[cfg(not(windows))]
+        let drops = drop_input::FileDrops::new(on_drop);
+        ui.window().on_winit_window_event(move |_, event| {
+            #[cfg(not(windows))]
+            drops.handle(event);
+            let Some(ui) = weak.upgrade() else {
+                return EventResult::Propagate;
+            };
+            match event {
+                WindowEvent::Focused(focused) => controller.focus(*focused),
+                WindowEvent::CursorEntered { .. } => controller.hover(true),
+                WindowEvent::CursorLeft { .. } => controller.hover(false),
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    let weak = ui.as_weak();
+                    slint::Timer::single_shot(Duration::ZERO, move || {
+                        if let Some(ui) = weak.upgrade() {
+                            placement::place(&ui);
+                        }
+                    });
+                }
+                WindowEvent::KeyboardInput { event, .. }
+                    if event.state == ElementState::Pressed && !event.repeat =>
+                {
+                    match &event.logical_key {
+                        Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
+                        Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),
+                        Key::Character(c) if c == "," => ui.invoke_settings(),
+                        _ => return EventResult::Propagate,
                     }
-                });
-            }
-            WindowEvent::KeyboardInput { event, .. }
-                if event.state == ElementState::Pressed && !event.repeat =>
-            {
-                match &event.logical_key {
-                    Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
-                    Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),
-                    Key::Character(c) if c == "," => ui.invoke_settings(),
-                    _ => return EventResult::Propagate,
+                    return EventResult::PreventDefault;
                 }
-                return EventResult::PreventDefault;
+                _ => {}
             }
-            _ => {}
-        }
-        EventResult::Propagate
-    });
-    let maintenance = Timer::default();
-    let weak = ui.as_weak();
-    maintenance.start(TimerMode::Repeated, Duration::from_millis(750), move || {
-        if let Some(ui) = weak.upgrade() {
-            if instance.take_dashboard_request() {
-                ui.invoke_settings();
-            }
-            let time = clock();
-            if time != ui.get_clock() {
-                ui.set_clock(time);
+            EventResult::Propagate
+        });
+        let weak = ui.as_weak();
+        #[cfg(windows)]
+        let registration = Rc::new(RefCell::new(None::<drop_input::Registration>));
+        #[cfg(windows)]
+        let active_drop = registration.clone();
+        slint::spawn_local(async move {
+            if let Some(ui) = weak.upgrade()
+                && let Ok(_window) = ui.window().winit_window().await
+            {
+                #[cfg(windows)]
+                {
+                    placement::install_borderless_frame(&_window);
+                    match drop_input::install(&_window, on_drop) {
+                        Ok(handle) => *active_drop.borrow_mut() = Some(handle),
+                        Err(error) => ui.set_filename(error.to_string().into()),
+                    }
+                }
+                appearance::apply_backdrop(&_window, ui.get_appearance().blur);
                 placement::place(&ui);
+                let _ = on_ready.try_send(Command::Ready);
             }
-        }
-    });
-    let weak = ui.as_weak();
-    #[cfg(windows)]
-    let registration = Rc::new(RefCell::new(None::<drop_input::Registration>));
-    #[cfg(windows)]
-    let active_drop = registration.clone();
-    slint::spawn_local(async move {
-        if let Some(ui) = weak.upgrade()
-            && let Ok(_window) = ui.window().winit_window().await
-        {
+        })?;
+        ui.show()?;
+
+        Ok(Self {
             #[cfg(windows)]
-            {
-                placement::install_borderless_frame(&_window);
-                match drop_input::install(&_window, on_drop) {
-                    Ok(handle) => *active_drop.borrow_mut() = Some(handle),
-                    Err(error) => ui.set_filename(error.to_string().into()),
-                }
-            }
-            appearance::apply_backdrop(&_window, ui.get_appearance().blur);
-            placement::place(&ui);
-        }
-    })?;
-    ui.show()?;
-    slint::run_event_loop()?;
-    Ok(())
+            _drop_registration: registration,
+            ui,
+        })
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -243,6 +247,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if panel {
         dashboard::run()
     } else {
-        run_island()
+        desktop::run()
     }
 }

@@ -1,0 +1,109 @@
+import { Button, Choice, Label, RangeControl, SettingRow, ShapePicker } from "controls.slint";
+
+export component Displays inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <int> monitor-count;
+    in property <int> monitor-number;
+    in property <string> resolution;
+    in property <bool> fallback;
+    in-out property <int> mode;
+    in-out property <int> size-pct: 100;
+    in-out property <int> position-index: 1;
+    in-out property <int> gap: 12;
+    in-out property <bool> notch;
+    in-out property <int> transparency: 8;
+    callback next-monitor;
+    callback updated;
+
+    y: 0; height: 420px;
+    background: transparent;
+    if root.monitor-count == 0: Label {
+        x: 0; y: 72px; width: parent.width; height: 36px;
+        arabic: root.arabic; color: #b4b4b4;
+        text: root.arabic ? "بانتظار اتصال شاشة…" : "Waiting for a display…";
+    }
+
+    if root.monitor-count > 0: Rectangle {
+        x: 0; y: 56px; width: parent.width; height: 364px;
+        background: transparent;
+        screen := SettingRow {
+            y: 0; height: 56px; arabic: root.arabic;
+            label: root.mode == 0 ? (root.arabic ? "الشاشة المحددة" : "Selected display")
+                : (root.arabic ? "تعديل إعدادات الشاشة" : "Edit display");
+            hint: root.resolution;
+            Label {
+                x: 0; width: screen.control-width;
+                arabic: root.arabic;
+                text: (root.arabic ? "الشاشة " : "Display ") + root.monitor-number
+                    + (root.arabic ? " من " : " of ") + root.monitor-count;
+            }
+            if root.monitor-count > 1 || root.fallback: Button {
+                x: root.arabic ? 0 : screen.control-width - self.width;
+                arabic: root.arabic;
+                label: root.monitor-count > 1 ? (root.arabic ? "الشاشة التالية" : "Next display")
+                    : (root.arabic ? "اعتماد هذه الشاشة" : "Use this display");
+                activate => { root.next-monitor(); }
+            }
+        }
+
+        Label {
+            x: 0; y: 56px; width: parent.width; height: 28px;
+            arabic: root.arabic; font-size: 13px;
+            color: root.fallback ? #ffca85 : #adadad;
+            text: root.fallback
+                ? (root.arabic ? "الشاشة المفضّلة غير متصلة. ستُستعاد عند توصيلها." : "Preferred display disconnected. It will be restored when it returns.")
+                : root.mode == 2
+                    ? (root.arabic ? "تنتقل الجزيرة مع المؤشر وتستخدم إعدادات كل شاشة." : "The island follows the pointer and uses each display’s settings.")
+                    : (root.arabic ? "تُحفظ الإعدادات التالية لهذه الشاشة فقط." : "The settings below apply only to this display.");
+        }
+
+        shape := SettingRow {
+            y: 84px; height: 56px; arabic: root.arabic;
+            label: root.arabic ? "شكل الجزيرة" : "Island style";
+            ShapePicker {
+                x: root.arabic ? shape.control-width - self.width : 0;
+                arabic: root.arabic; notch <=> root.notch;
+                updated => { root.updated(); }
+            }
+        }
+        SettingRow {
+            y: 140px; height: 56px; arabic: root.arabic;
+            label: root.arabic ? "المحاذاة" : "Alignment";
+            Choice {
+                options: root.arabic ? ["يسار", "وسط", "يمين"] : ["Left", "Center", "Right"];
+                selected: root.position-index;
+                choose(index) => { root.position-index = index; root.updated(); }
+            }
+        }
+        SettingRow {
+            y: 196px; height: 56px; arabic: root.arabic;
+            label: root.arabic ? "المسافة من الأعلى" : "Top offset";
+            disabled: root.notch;
+            hint: !root.notch ? "" : (root.arabic ? "متاحة في الوضع العائم." : "Available in Floating mode.");
+            RangeControl {
+                arabic: root.arabic; accent: root.accent; disabled: root.notch;
+                low: 0; high: 72; suffix: " px"; value <=> root.gap;
+                updated => { root.updated(); }
+            }
+        }
+        SettingRow {
+            y: 252px; height: 56px; arabic: root.arabic;
+            label: root.arabic ? "حجم الجزيرة" : "Island size";
+            RangeControl {
+                arabic: root.arabic; accent: root.accent;
+                low: 80; high: 125; suffix: "%"; value <=> root.size-pct;
+                updated => { root.updated(); }
+            }
+        }
+        SettingRow {
+            y: 308px; height: 56px; arabic: root.arabic;
+            label: root.arabic ? "شفافية الخلفية" : "Transparency";
+            RangeControl {
+                arabic: root.arabic; accent: root.accent;
+                low: 0; high: 60; suffix: "%"; value <=> root.transparency;
+                updated => { root.updated(); }
+            }
+        }
+    }
+}

@@ -2279,6 +2279,7 @@ dependencies = [
 name = "marqaba"
 version = "0.0.1"
 dependencies = [
+ "async-channel",
  "chrono",
  "directories",
  "serde",

@@ -13,6 +13,7 @@ license = "GPL-3.0-only"
 skia = ["slint/renderer-skia"]
 
 [dependencies]
+async-channel = "2"
 slint = { version = "=1.19.1", default-features = false, features = [
     "std", "compat-1-18", "unstable-winit-030", "renderer-femtovg", "renderer-software",
 ] }

@@ -1,8 +1,10 @@
-use crate::{Dashboard, Island, settings::Settings};
+use crate::{Dashboard, desktop, displays, settings::Settings};
 use slint::{ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor};
 use std::{
+    cell::RefCell,
     io::{self, BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
+    rc::Rc,
     thread,
     time::Duration,
 };
@@ -12,7 +14,11 @@ use std::{
 pub struct Panel(Option<Child>);
 
 impl Panel {
-    pub fn open(&mut self, island: &Island, settings: &Settings) -> io::Result<()> {
+    pub fn open(
+        &mut self,
+        tx: async_channel::Sender<desktop::Command>,
+        settings: &Settings,
+    ) -> io::Result<()> {
         if let Some(process) = self.0.as_mut()
             && process.try_wait()?.is_none()
         {
@@ -27,12 +33,11 @@ impl Panel {
         let input = child.stdin.as_mut().unwrap();
         serde_json::to_writer(&mut *input, settings)?;
         writeln!(input)?;
-        let weak = island.as_weak();
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 if let Ok(settings) = serde_json::from_str::<Settings>(&line)
-                    && weak
-                        .upgrade_in_event_loop(move |ui| crate::apply(&ui, settings))
+                    && tx
+                        .send_blocking(desktop::Command::Configure(Box::new(settings)))
                         .is_err()
                 {
                     break;
@@ -61,56 +66,85 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_valid(true);
 }
 
-fn publish(ui: &Dashboard) {
-    let settings = Settings {
-        appearance: ui.get_appearance().into(),
-        behavior: ui.get_behavior().into(),
-        arabic: ui.get_arabic(),
-        assistant: ui.get_assistant(),
-        motion: ui.get_motion(),
-        position: ui.get_position_index(),
-        size: ui.get_size_pct(),
-        transparency: ui.get_transparency(),
-        gap: ui.get_gap(),
-        notch: ui.get_notch(),
-        monitor: (ui.get_monitor_number() - 1).max(0) as usize,
-        accent: ui.get_accent().as_argb_encoded() & 0xffffff,
-    };
-    // The dashboard owns edits. Acknowledge them only after the atomic write succeeds.
-    let result = settings.save();
-    ui.set_saved(result.is_ok());
-    ui.set_save_error(result.is_err());
-    if let Err(error) = result {
-        eprintln!("Saving settings: {error}");
-    }
-    let mut out = io::stdout().lock();
-    if writeln!(out, "{}", serde_json::to_string(&settings).unwrap()).is_err() {
-        let _ = slint::quit_event_loop();
-    }
+#[derive(Default)]
+struct Editor {
+    saved: Settings,
+    displayed_id: Option<String>,
 }
 
-fn refresh_monitor(ui: &Dashboard) {
-    ui.window().with_winit_window(|window| {
-        let displays: Vec<_> = window.available_monitors().collect();
-        ui.set_monitor_count(displays.len() as i32);
-        let requested = (ui.get_monitor_number() - 1).max(0) as usize;
-        if displays.is_empty() {
-            ui.set_resolution("".into());
+impl Editor {
+    fn refresh(&mut self, ui: &Dashboard, cycle: bool) {
+        let screens = displays::inventory(ui.window());
+        ui.set_monitor_count(screens.len() as i32);
+        if screens.is_empty() {
             return;
         }
-        if requested >= displays.len() {
-            let primary = window.primary_monitor();
-            let index = displays
-                .iter()
-                .position(|display| Some(display) == primary.as_ref())
-                .unwrap_or(0);
-            ui.set_monitor_number(index as i32 + 1);
+        let config = &mut self.saved;
+        config.displays.remember_legacy(&screens, config.monitor);
+        let Some(mut display) = config.displays.selected(&screens, config.monitor) else {
+            return;
+        };
+        let fallback = config
+            .displays
+            .preferred
+            .as_ref()
+            .is_some_and(|id| *id != display.id);
+        if cycle {
+            if !fallback {
+                display = &screens[(display.index + 1) % screens.len()];
+            }
+            config.displays.preferred = Some(display.id.clone());
+            config.monitor = display.index;
         }
-        let size = displays[(ui.get_monitor_number() - 1) as usize].size();
-        ui.set_resolution(format!("{} × {}", size.width, size.height).into());
-    });
-}
+        ui.set_fallback(fallback && !cycle);
+        ui.set_monitor_number(display.index as i32 + 1);
+        ui.set_resolution(format!("{} × {}", display.width, display.height).into());
+        if self.displayed_id.as_ref() != Some(&display.id) {
+            let layout = displays::layout(config, &display.id);
+            ui.set_size_pct(layout.size);
+            ui.set_gap(layout.gap);
+            ui.set_position_index(layout.position);
+            ui.set_notch(layout.notch);
+            ui.set_transparency(layout.transparency);
+            self.displayed_id = Some(display.id.clone());
+        }
+    }
 
+    fn publish(&mut self, ui: &Dashboard) {
+        let layout = displays::Layout {
+            position: ui.get_position_index(),
+            size: ui.get_size_pct(),
+            transparency: ui.get_transparency(),
+            gap: ui.get_gap(),
+            notch: ui.get_notch(),
+        };
+        let settings = &mut self.saved;
+        if let Some(id) = &self.displayed_id {
+            if displays::layout(settings, id) != layout {
+                settings.displays.profiles.insert(id.clone(), layout);
+            }
+        } else {
+            layout.apply(settings);
+        }
+        settings.appearance = ui.get_appearance().into();
+        settings.behavior = ui.get_behavior().into();
+        settings.arabic = ui.get_arabic();
+        settings.assistant = ui.get_assistant();
+        settings.motion = ui.get_motion();
+        settings.accent = ui.get_accent().as_argb_encoded() & 0xffffff;
+        // The dashboard owns edits. Acknowledge them only after the atomic write succeeds.
+        let result = settings.save();
+        ui.set_saved(result.is_ok());
+        ui.set_save_error(result.is_err());
+        if let Err(error) = result {
+            eprintln!("Saving settings: {error}");
+        }
+        let mut out = io::stdout().lock();
+        if writeln!(out, "{}", serde_json::to_string(settings).unwrap()).is_err() {
+            let _ = slint::quit_event_loop();
+        }
+    }
+}
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut first_line = String::new();
     io::stdin().read_line(&mut first_line)?;
@@ -119,14 +153,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
 
+    let editor = Rc::new(RefCell::new(Editor {
+        saved: current,
+        displayed_id: None,
+    }));
+    let edits = editor.clone();
     let weak = ui.as_weak();
-    ui.on_updated(move || publish(&weak.unwrap()));
+    ui.on_updated(move || edits.borrow_mut().publish(&weak.unwrap()));
+    let reset = editor.clone();
     let weak = ui.as_weak();
     ui.on_restore(move || {
         let ui = weak.unwrap();
-        populate(&ui, &Settings::default());
-        refresh_monitor(&ui);
-        publish(&ui);
+        *reset.borrow_mut() = Editor::default();
+        populate(&ui, &reset.borrow().saved);
+        reset.borrow_mut().refresh(&ui, false);
+        ui.invoke_updated();
     });
     let weak = ui.as_weak();
     ui.on_choose_color(move |color| {
@@ -134,7 +175,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ui.set_accent(color);
         ui.set_hex(format!("#{:06X}", color.as_argb_encoded() & 0xffffff).into());
         ui.set_valid(true);
-        publish(&ui);
+        ui.invoke_updated();
     });
     let weak = ui.as_weak();
     ui.on_edit_color(move |text| {
@@ -147,25 +188,26 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ui.set_valid(color.is_some());
         if let Some(color) = color {
             ui.set_accent(slint::Color::from_argb_encoded(0xff000000 | color));
-            publish(&ui);
+            ui.invoke_updated();
         }
     });
     let weak = ui.as_weak();
+    let next = editor.clone();
     ui.on_next_monitor(move || {
         let ui = weak.unwrap();
-        ui.set_monitor_number(ui.get_monitor_number() % ui.get_monitor_count().max(1) + 1);
-        refresh_monitor(&ui);
-        publish(&ui);
+        next.borrow_mut().refresh(&ui, true);
+        ui.invoke_updated();
     });
     ui.on_finish(|| {
         let _ = slint::quit_event_loop();
     });
     let time = Timer::default();
     let weak = ui.as_weak();
+    let monitor = editor.clone();
     let refresh = move || {
         let ui = weak.unwrap();
         ui.set_clock(crate::clock());
-        refresh_monitor(&ui);
+        monitor.borrow_mut().refresh(&ui, false);
     };
     ui.set_clock(crate::clock());
     let weak = ui.as_weak();
@@ -173,7 +215,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(ui) = weak.upgrade()
             && ui.window().winit_window().await.is_ok()
         {
-            refresh_monitor(&ui);
+            editor.borrow_mut().refresh(&ui, false);
         }
     })?;
     ui.show()?;

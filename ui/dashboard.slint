@@ -1,3 +1,4 @@
+import { Displays } from "displays.slint";
 import { AppearanceSettings } from "appearance.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
@@ -66,6 +67,7 @@ export component Dashboard inherits Window {
     in-out property <string> hex;
     in property <bool> valid: true;
     in property <string> clock;
+    in property <bool> fallback;
     in property <int> monitor-count;
     in property <int> monitor-number;
     callback next-monitor;
@@ -92,8 +94,6 @@ export component Dashboard inherits Window {
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
     private property <string> screen-name: (arabic ? "الشاشة " : "Display ") + monitor-number;
     private property <string> dimensions: round((surface.compact-width + 2 * surface.shoulder) / 0.92px) + " × " + round(surface.compact-height / 0.92px) + " px";
-    private property <string> placement-name: position-index == 0 ? (arabic ? "يسار" : "Left") :
-        position-index == 1 ? (arabic ? "وسط" : "Center") : (arabic ? "يمين" : "Right");
 
     changed page => { reset-pending = false; }
     changed tab => { reset-pending = false; }
@@ -253,32 +253,16 @@ export component Dashboard inherits Window {
                     edit => { root.page = item.destination; root.tab = IslandTab.appearance; }
                 }
             }
-            if root.page == Page.displays: Rectangle {
-                target := SettingRow {
-                    y: 0; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "شاشة الجزيرة" : "Island display";
-                    hint: (root.arabic ? "عدد الشاشات المتصلة: " : "Connected displays: ") + root.monitor-count;
-                    Label {
-                        x: 0; width: target.control-width;
-                        arabic: root.arabic; text: root.screen-name;
-                    }
-                    if root.monitor-count > 1: Button {
-                        x: root.arabic ? 0 : target.control-width - self.width;
-                        label: root.arabic ? "الشاشة التالية" : "Next display";
-                        activate => {root.next-monitor();}
-                    }
-                }
-                Information {
-                    y: body.step; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "دقّة الشاشة" : "Resolution";
-                    value: root.resolution;
-                }
-                EditRow {
-                    y: 2*body.step; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "الموضع" : "Placement";
-                    detail: root.placement-name;
-                    edit => { root.page = Page.island; root.tab = IslandTab.placement; }
-                }
+            if root.page == Page.displays: Displays {
+                x:0; y:0; width:rows.width;
+                arabic: root.arabic; accent:root.accent;
+                monitor-count: root.monitor-count; monitor-number: root.monitor-number;
+                resolution: root.resolution; fallback: root.fallback;
+                size-pct <=> root.size-pct; gap <=> root.gap;
+                position-index <=> root.position-index; transparency <=> root.transparency;
+                notch <=> root.notch;
+                next-monitor => {root.next-monitor();}
+                updated => {root.updated();}
             }
             if root.page == Page.shortcuts: Rectangle {
                 Label {
@@ -323,7 +307,7 @@ export component Dashboard inherits Window {
             }
 
             preview := Rectangle {
-                visible: (root.page == Page.island && root.tab != IslandTab.behavior) || root.page == Page.displays || root.page == Page.overview;
+                visible: (root.page == Page.island && root.tab != IslandTab.behavior) || root.page == Page.overview;
                 y: root.page != Page.island || root.tab == IslandTab.placement ? 3*body.step :
                     root.tab == IslandTab.appearance ? rows.appearance-height : 92px + body.step;
                 width: parent.width; height: 184px;
