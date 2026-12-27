@@ -2,7 +2,10 @@ use crate::{
     ActivityView, Island,
     activity::{Activities, Activity, Kind, State},
 };
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Timer, TimerMode};
+use std::time::{Duration, Instant};
+const COUNTDOWN_ID: u64 = 0;
+const COUNTDOWN: u64 = 300;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -12,6 +15,7 @@ use std::{
 pub struct Feed {
     queue: RefCell<Activities>,
     last_id: Cell<u64>,
+    countdown: Timer,
 }
 
 impl Feed {
@@ -27,10 +31,74 @@ impl Feed {
         };
         ui.on_previous_activity(handler(Activities::previous));
         ui.on_next_activity(handler(Activities::next));
-        ui.on_dismiss_activity(handler(|queue| {
-            queue.dismiss();
-        }));
+        let events = feed.clone();
+        let weak = ui.as_weak();
+        ui.on_dismiss_activity(move || {
+            let ui = weak.unwrap();
+            if events
+                .queue
+                .borrow_mut()
+                .dismiss()
+                .is_some_and(|a| a.id == COUNTDOWN_ID)
+            {
+                events.countdown.stop();
+                ui.set_timing(false);
+            }
+            events.sync(&ui);
+        });
+        let weak = ui.as_weak();
+        let events = feed.clone();
+        ui.on_countdown(move || events.countdown(&weak.unwrap()));
         feed
+    }
+
+    fn countdown(self: &Rc<Self>, ui: &Island) {
+        if self.countdown.running() {
+            self.countdown.stop();
+            self.queue.borrow_mut().remove(COUNTDOWN_ID);
+            ui.set_timing(false);
+            self.sync(ui);
+            return;
+        }
+        let started = Instant::now();
+        let owner = Rc::downgrade(self);
+        let weak = ui.as_weak();
+        ui.set_timing(true);
+        self.tick(ui, COUNTDOWN);
+        self.countdown
+            .start(TimerMode::Repeated, Duration::from_secs(1), move || {
+                if let (Some(events), Some(ui)) = (owner.upgrade(), weak.upgrade()) {
+                    events.tick(&ui, COUNTDOWN.saturating_sub(started.elapsed().as_secs()));
+                }
+            });
+    }
+
+    fn tick(&self, ui: &Island, left: u64) {
+        let item = if left == 0 {
+            self.countdown.stop();
+            ui.set_timing(false);
+            let label = if ui.get_arabic() {
+                "انتهى الوقت"
+            } else {
+                "Time’s up"
+            };
+            Activity::new(COUNTDOWN_ID, Kind::Attention, label, "00:00")
+        } else {
+            let percent = ((COUNTDOWN - left) * 100 / COUNTDOWN) as u8;
+            let label = if ui.get_arabic() {
+                "المؤقت"
+            } else {
+                "Timer"
+            };
+            Activity::new(
+                COUNTDOWN_ID,
+                Kind::Progress(percent),
+                format!("{:02}:{:02}", left / 60, left % 60),
+                label,
+            )
+        };
+        self.queue.borrow_mut().publish(item);
+        self.sync(ui);
     }
 
     pub fn toggle(&self, ui: &Island) {

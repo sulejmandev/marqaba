@@ -220,6 +220,8 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     in property <ActivityView> activity;
+    in property <bool> timing;
+    callback countdown;
     callback animate(bool);
     callback next-activity;
     callback previous-activity;
@@ -252,6 +254,12 @@ export component Island inherits Window {
             width: surface.content-width; y: 0; height: 54*root.u;
             mouse-cursor: pointer;
             clicked => { root.toggle(); }
+        }
+        if root.progress > 0.88: Action {
+            x: (surface.content-width - self.width)/2; y: 12*root.u;
+            width: 83*root.u; height: 30*root.u; font: 12*root.u;
+            label: root.timing ? (root.arabic ? "إيقاف" : "Stop") : (root.arabic ? "٥ دقائق" : "5 min");
+            activate => {root.countdown();}
         }
         if root.progress > 0.1: Rectangle {
             y: 55*root.u; x: 16*root.u; width: surface.content-width - 32*root.u; height: 121*root.u;
