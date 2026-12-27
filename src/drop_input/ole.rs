@@ -202,7 +202,8 @@ mod rich;
 
 fn formats() -> impl Iterator<Item = u16> {
     // A single drag can advertise the same item in several representations.
-    [CF_HDROP.0, CF_UNICODETEXT.0]
+    let (url_w, url_a) = rich::registered_formats();
+    [CF_HDROP.0, url_w, url_a, CF_UNICODETEXT.0]
         .into_iter()
         .filter(|id| *id != 0)
 }

@@ -14,6 +14,7 @@ pub enum Event {
 pub enum Batch {
     Files(Vec<PathBuf>),
     Text(String),
+    Url(String),
 }
 
 #[cfg(windows)]

@@ -124,6 +124,9 @@ impl Feed {
             Event::Dropped(Batch::Text(text)) => {
                 self.preview(ui, if ar { "نص" } else { "Text" }, text)
             }
+            Event::Dropped(Batch::Url(url)) => {
+                self.preview(ui, if ar { "رابط" } else { "Link" }, url)
+            }
             Event::Dropped(Batch::Files(paths)) => {
                 let title = if ar { "ملف" } else { "File" };
                 self.hover(ui, false);
