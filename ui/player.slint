@@ -48,6 +48,7 @@ export component Player inherits Rectangle {
             horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
         }
         Rectangle {
+            visible: !root.available || root.duration-seconds > 0;
             y: 98*root.u; width: parent.width; height: 3*root.u;
             border-radius: self.height/2; background: root.light ? #c0c0c5 : #414144;
             Rectangle {
@@ -62,8 +63,15 @@ export component Player inherits Rectangle {
                 background: root.available ? white : root.muted;
             }
         }
+        if root.available && root.duration-seconds <= 0: Text {
+            y: 90*root.u; height: 20*root.u; width: parent.width;
+            text: root.playing ? (root.arabic ? "قيد التشغيل" : "Playing") : (root.arabic ? "متوقف مؤقتًا" : "Paused");
+            font-size: 11*root.u; color: root.muted; vertical-alignment: center;
+            horizontal-alignment: root.arabic ? right : left;
+        }
         for seconds[i] in [root.seconds,root.duration-seconds]: Text {
             y: 107*root.u; height: 14*root.u; width: parent.width;
+            visible: !root.available || root.duration-seconds > 0;
             text: root.timestamp(seconds);
             font-size: 10*root.u; color: root.muted;
             horizontal-alignment: i == 0 ? left : right;
