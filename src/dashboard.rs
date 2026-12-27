@@ -14,6 +14,10 @@ use std::{
 pub struct Panel(Option<Child>);
 
 impl Panel {
+    pub fn pid(&mut self) -> Option<u32> {
+        let process = self.0.as_mut()?;
+        process.try_wait().ok()?.is_none().then(|| process.id())
+    }
     pub fn open(
         &mut self,
         tx: async_channel::Sender<desktop::Command>,
@@ -50,6 +54,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_visibility((&value.visibility).into());
     ui.set_display_mode(value.displays.mode.index());
     ui.set_behavior(value.behavior.into());
     ui.set_appearance((&value.appearance).into());
@@ -128,6 +133,7 @@ impl Editor {
             layout.apply(settings);
         }
         settings.displays.mode = ui.get_display_mode().into();
+        settings.visibility = ui.get_visibility().into();
         settings.appearance = ui.get_appearance().into();
         settings.behavior = ui.get_behavior().into();
         settings.arabic = ui.get_arabic();

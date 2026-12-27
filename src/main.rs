@@ -6,6 +6,7 @@ slint::slint! {
     export { ActivityView } from "ui/activity.slint";
     export { Assistant, Island } from "ui/island.slint";
     export { BehaviorOptions } from "ui/behavior-options.slint";
+    export { VisibilityOptions } from "ui/visibility.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -19,6 +20,7 @@ mod feed;
 mod instance;
 mod placement;
 mod settings;
+mod visibility;
 
 use desktop::Command;
 use settings::Settings;
@@ -95,6 +97,7 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
 
 struct Host {
     display_id: String,
+    hidden: bool,
     #[cfg(windows)]
     _drop_registration: Rc<RefCell<Option<drop_input::Registration>>>,
     ui: Island,
@@ -215,6 +218,7 @@ impl Host {
 
         Ok(Self {
             display_id: String::new(),
+            hidden: false,
             #[cfg(windows)]
             _drop_registration: registration,
             ui,

@@ -1,0 +1,38 @@
+import { Choice, Label, SettingRow } from "controls.slint";
+
+export struct VisibilityOptions {
+    hide-fullscreen: bool,
+}
+
+export component VisibilitySettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in-out property <VisibilityOptions> options;
+    callback updated();
+
+    min-width: 610px;
+    min-height: 418px;
+    background: transparent;
+    private property <length> step: clamp((self.height - 40px) / 6, 62px, 78px);
+
+    SettingRow {
+        y: 0; height: root.step;
+        arabic: root.arabic;
+        label: root.arabic ? "ملء الشاشة" : "Fullscreen";
+        hint: root.arabic ? "على شاشة التطبيق النشط فقط." : "On the active app’s display only.";
+        Choice {
+            width: 100%;
+            options: root.arabic ? ["إظهار الجزيرة", "إخفاء الجزيرة"] : ["Show island", "Hide island"];
+            selected: root.options.hide-fullscreen ? 1 : 0;
+            choose(i) => { root.options.hide-fullscreen = i == 1; root.updated(); }
+        }
+    }
+
+    Label {
+        y: 6 * root.step; height: 40px; width: 100%;
+        arabic: root.arabic; wrap: word-wrap;
+        font-size: 12px; color: #a1a1a1;
+        text: root.arabic ? "يتوفّر اكتشاف ملء الشاشة على ويندوز فقط."
+            : "Fullscreen detection is available on Windows only.";
+    }
+}

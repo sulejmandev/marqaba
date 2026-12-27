@@ -1,3 +1,4 @@
+import { VisibilityOptions, VisibilitySettings } from "visibility.slint";
 import { Displays } from "displays.slint";
 import { AppearanceSettings } from "appearance.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
@@ -54,6 +55,7 @@ export component Dashboard inherits Window {
     min-width: 740px; min-height: 576px;
     background: #181818;
     in-out property <bool> arabic: true;
+    in-out property <VisibilityOptions> visibility;
     in-out property <SurfaceStyle> appearance;
     in-out property <BehaviorOptions> behavior;
     in-out property <Assistant> assistant;
@@ -89,6 +91,7 @@ export component Dashboard inherits Window {
         page == Page.overview ? (arabic ? "نظرة عامة" : "Overview") :
         page == Page.island ? (arabic ? "إعدادات الجزيرة" : "Island settings") :
         page == Page.displays ? (arabic ? "الشاشات" : "Displays") :
+        page == Page.visibility ? (arabic ? "الظهور" : "Visibility") :
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
@@ -263,6 +266,12 @@ export component Dashboard inherits Window {
                 position-index <=> root.position-index; transparency <=> root.transparency;
                 notch <=> root.notch;
                 next-monitor => {root.next-monitor();}
+                updated => {root.updated();}
+            }
+            if root.page == Page.visibility: VisibilitySettings {
+                x: 0; y: 0; width: rows.width; height: rows.height - 16px;
+                arabic: root.arabic; accent: root.accent;
+                options <=> root.visibility;
                 updated => {root.updated();}
             }
             if root.page == Page.shortcuts: Rectangle {

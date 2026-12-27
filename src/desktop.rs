@@ -1,5 +1,5 @@
 use crate::{Host, dashboard, displays, instance, settings::Settings};
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::{ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 pub enum Command {
@@ -15,6 +15,7 @@ struct Desktop {
     settings: Settings,
     screens: Vec<displays::Display>,
     hosts: Vec<Host>,
+    visibility: crate::visibility::Controller,
 }
 
 impl Desktop {
@@ -81,6 +82,7 @@ impl Desktop {
             }
             let host = &mut self.hosts[index];
             host.display_id.clone_from(&target.id);
+            settings.motion &= !host.hidden;
             crate::apply(&host.ui, &settings);
         }
         for host in self.hosts.drain(targets.len()..) {
@@ -108,8 +110,36 @@ impl Desktop {
         self.layout(&targets);
     }
 
+    fn update_visibility(&mut self) {
+        self.visibility.set_dashboard_pid(self.panel.pid());
+        let state = self.visibility.poll(&self.settings.visibility);
+        for host in &mut self.hosts {
+            let Some(screen) = self.screens.iter().find(|s| s.id == host.display_id) else {
+                continue;
+            };
+            let hide = state.hidden_at(screen.x, screen.y);
+            if hide != host.hidden {
+                if host
+                    .ui
+                    .window()
+                    .with_winit_window(|window| window.set_visible(!hide))
+                    .is_none()
+                {
+                    continue;
+                }
+                host.hidden = hide;
+                host.ui.set_motion(!hide && self.settings.motion);
+                if !hide {
+                    crate::placement::refresh_outline(&host.ui);
+                    host.ui.window().request_redraw();
+                }
+            }
+        }
+    }
+
     fn tick(&mut self) {
         self.refresh(false);
+        self.update_visibility();
         let time = crate::clock();
         for host in &self.hosts {
             if time != host.ui.get_clock() {
@@ -132,6 +162,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         settings,
         screens: Vec::new(),
         hosts: vec![first],
+        visibility: Default::default(),
     }));
     let weak = Rc::downgrade(&app);
     slint::spawn_local(async move {
