@@ -33,20 +33,26 @@ export component HomeCards inherits Rectangle {
                 stroke-width: 1.5*root.u; stroke-line-cap: round;
                 commands: "M3 7Q3 4 6 4H18Q21 4 21 7V18Q21 21 18 21H6Q3 21 3 18ZM3 10H21M8 2V6M16 2V6";
             }
-            if card == 1: Rectangle {
+            if card == 1 && root.percent < 0: Path {
+                width: 15*root.u; height: 17*root.u;
+                stroke-width: 1.6*root.u; stroke-line-cap: round;
+                stroke: root.light ? #177337 : #56d983;
+                commands: "M7 2V8 M17 2V8 M4 8H20 M6 8V12A6 6 0 0 0 18 12V8 M12 18V22";
+            }
+            if card == 1 && root.percent >= 0: Rectangle {
                 width: 19*root.u; height: 10*root.u;
-                border-width: root.u; border-radius: 3*root.u;
+                border-width: 1.4*root.u; border-radius: 3*root.u;
                 border-color: root.light ? #388457 : #4c9458;
                 Rectangle {
                     x: parent.width; width: 1.5*root.u; height: 4*root.u; background: parent.border-color;
                 }
-                if root.percent >= 0: Rectangle {
+                Rectangle {
                     x: 2*root.u; width: 15*root.u*root.percent/100; height: 6*root.u;
                     border-radius: root.u; background: root.percent <= 15 ? #ff754a : #57dd78;
                 }
-                if root.charging || root.percent < 0: Path {
+                if root.charging: Path {
                     width: 6*root.u; height: 8*root.u;
-                    fill: root.percent < 0 ? (root.light ? #16642c : #57dd78) : #164c24;
+                    fill: #164c24;
                     commands: "M6 0L0 7H4L3 12L9 5H5Z";
                 }
             }
