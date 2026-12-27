@@ -340,6 +340,29 @@ mod tests {
     }
 
     #[test]
+    fn sustained_drops_bound_history_and_preserve_the_running_timer() {
+        let mut queue = Activities::default();
+        queue.publish(event(0, Kind::Progress(0)));
+        for id in 1..=100_000 {
+            queue.begin_interaction();
+            queue.finish_interaction(event(id, Kind::Status));
+            queue.publish(event(0, Kind::Progress((id % 100) as u8)));
+            assert_eq!(selected(&queue), id);
+            assert!(queue.len() <= 100);
+        }
+        assert_eq!(queue.len(), 100);
+        queue.next();
+        assert_eq!(selected(&queue), 0);
+        queue.next();
+        assert_eq!(selected(&queue), 99_902);
+        for _ in 0..100 {
+            queue.dismiss().unwrap();
+        }
+        queue.toggle();
+        assert_eq!(queue.state(), State::Idle);
+    }
+
+    #[test]
     fn direct_and_hovered_drops_select_the_result_and_keep_pending_events() {
         let mut queue = Activities::default();
         queue.publish(event(1, Kind::Attention));
