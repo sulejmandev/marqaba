@@ -9,6 +9,7 @@ slint::slint! {
 mod activity;
 mod dashboard;
 mod feed;
+mod instance;
 mod placement;
 mod settings;
 
@@ -73,6 +74,9 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
 }
 
 fn run_island() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(instance) = instance::acquire()? else {
+        return Ok(());
+    };
     let ui = Island::new()?;
     configure(&ui, &Settings::load());
     ui.set_clock(clock());
@@ -142,10 +146,16 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     });
     let maintenance = Timer::default();
     let weak = ui.as_weak();
-    maintenance.start(TimerMode::Repeated, Duration::from_secs(5), move || {
+    maintenance.start(TimerMode::Repeated, Duration::from_millis(750), move || {
         if let Some(ui) = weak.upgrade() {
-            ui.set_clock(clock());
-            placement::place(&ui);
+            if instance.take_dashboard_request() {
+                ui.invoke_settings();
+            }
+            let time = clock();
+            if time != ui.get_clock() {
+                ui.set_clock(time);
+                placement::place(&ui);
+            }
         }
     });
     let weak = ui.as_weak();
