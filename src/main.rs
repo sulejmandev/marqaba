@@ -2,12 +2,14 @@
 
 slint::slint! {
     #[edition = "1.19"]
+    export { Material, SurfaceStyle } from "ui/surface.slint";
     export { ActivityView } from "ui/activity.slint";
     export { Assistant, Island } from "ui/island.slint";
     export { BehaviorOptions } from "ui/behavior-options.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
+mod appearance;
 mod behavior;
 mod dashboard;
 mod feed;
@@ -37,6 +39,7 @@ fn clock() -> slint::SharedString {
 }
 
 fn configure(ui: &Island, settings: &Settings) {
+    ui.set_appearance((&settings.appearance).into());
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);

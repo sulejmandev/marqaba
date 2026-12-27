@@ -1,7 +1,9 @@
+import { AppearanceSettings } from "appearance.slint";
+import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
 import { BehaviorSettings } from "behavior.slint";
-import { Assistant, IslandBar, IslandSurface } from "island.slint";
-import { Button, Choice, Label, SettingRow, ShapePicker, ColorField, RangeControl,
+import { Assistant, IslandBar } from "island.slint";
+import { Button, Choice, Label, SettingRow, RangeControl,
     AssistantPicker, MotionToggle } from "controls.slint";
 import { Navigation, Page, Tabs, IslandTab } from "navigation.slint";
 
@@ -51,6 +53,7 @@ export component Dashboard inherits Window {
     min-width: 740px; min-height: 576px;
     background: #181818;
     in-out property <bool> arabic: true;
+    in-out property <SurfaceStyle> appearance;
     in-out property <BehaviorOptions> behavior;
     in-out property <Assistant> assistant;
     in-out property <bool> motion;
@@ -88,7 +91,7 @@ export component Dashboard inherits Window {
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
     private property <string> screen-name: (arabic ? "الشاشة " : "Display ") + monitor-number;
-    private property <string> dimensions: round((island-bar.compact-width + 2 * surface.shoulder) / 0.92px) + " × " + round(54*size-pct/100) + " px";
+    private property <string> dimensions: round((surface.compact-width + 2 * surface.shoulder) / 0.92px) + " × " + round(surface.compact-height / 0.92px) + " px";
     private property <string> placement-name: position-index == 0 ? (arabic ? "يسار" : "Left") :
         position-index == 1 ? (arabic ? "وسط" : "Center") : (arabic ? "يمين" : "Right");
 
@@ -159,54 +162,16 @@ export component Dashboard inherits Window {
             y: root.page == Page.island ? 134px : 100px;
             x: 0; width: parent.width; height: parent.height - self.y;
             background: transparent;
-            if root.page == Page.island && root.tab == IslandTab.appearance: Rectangle {
-                shape-row := SettingRow {
-                    y: 0; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "شكل الجزيرة" : "Island style";
-                    hint: root.arabic ? "عائمة أو ملتصقة بحافة الشاشة." : "Float or attach to the top edge.";
-                    ShapePicker {
-                        x: root.arabic ? shape-row.control-width - self.width : 0;
-                        arabic: root.arabic; notch <=> root.notch;
-                        updated => {root.updated();}
-                    }
-                }
-                color-row := SettingRow {
-                    y: body.step; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "اللون الرئيسي" : "Accent color";
-                    hint: root.arabic ? "اختر لونًا أو أدخل رمز HEX." : "Pick a swatch or enter a hex code.";
-                    ColorField {
-                        x: root.arabic ? color-row.control-width - self.width : 0;
-                        accent: root.accent; valid: root.valid; arabic: root.arabic;
-                        hex <=> root.hex;
-                        edited(value) => {root.edit-color(value);}
-                        choose(shade) => {root.choose-color(shade);}
-                    }
-                    if !root.valid: Label {
-                        x: root.arabic ? 0 : 165px; width: color-row.control-width - 165px;
-                        text: root.arabic ? "أدخل ست خانات" : "Use six digits";
-                        arabic: root.arabic; color: #ff9990; font-size: 12px;
-                    }
-                }
-                SettingRow {
-                    y: 2*body.step; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "حجم الجزيرة" : "Island size";
-                    hint: root.arabic ? "يتغيّر حجم النص والأيقونات معًا." : "Scale the island, text and icons together.";
-                    RangeControl {
-                        arabic: root.arabic; low: 80; high: 125; suffix: "%";
-                        value <=> root.size-pct; accent: root.accent;
-                        updated => {root.updated();}
-                    }
-                }
-                SettingRow {
-                    y: 3*body.step; height: body.step; arabic: root.arabic;
-                    label: root.arabic ? "شفافية الخلفية" : "Transparency";
-                    hint: root.arabic ? "يظل النص واضحًا عند تغيير الشفافية." : "Only the island background fades.";
-                    RangeControl {
-                        arabic: root.arabic; low: 0; high: 60; suffix: "%";
-                        accent: root.accent; value <=> root.transparency;
-                        updated => {root.updated();}
-                    }
-                }
+            private property <length> appearance-height: clamp(self.height - 184px, 240px, 350px);
+            if root.page == Page.island && root.tab == IslandTab.appearance: AppearanceSettings {
+                x: 0; y: 0; width: rows.width; height: rows.appearance-height;
+                arabic: root.arabic; accent: root.accent; valid: root.valid;
+                hex <=> root.hex; notch <=> root.notch;
+                size-pct <=> root.size-pct; transparency <=> root.transparency;
+                appearance <=> root.appearance;
+                updated => { root.updated(); }
+                edit-color(value) => { root.edit-color(value); }
+                choose-color(value) => { root.choose-color(value); }
             }
             if root.page == Page.island && root.tab == IslandTab.placement: Rectangle {
                 align-row := SettingRow {
@@ -360,7 +325,7 @@ export component Dashboard inherits Window {
             preview := Rectangle {
                 visible: (root.page == Page.island && root.tab != IslandTab.behavior) || root.page == Page.displays || root.page == Page.overview;
                 y: root.page != Page.island || root.tab == IslandTab.placement ? 3*body.step :
-                    root.tab == IslandTab.appearance ? 4*body.step : 92px + body.step;
+                    root.tab == IslandTab.appearance ? rows.appearance-height : 92px + body.step;
                 width: parent.width; height: 184px;
                 background: transparent;
                 Label {
@@ -402,9 +367,10 @@ export component Dashboard inherits Window {
                     surface := IslandSurface {
                         u: root.size-pct / 100 * 0.92px;
                         notch: root.notch; alpha: 1 - root.transparency / 100;
-                        y: root.notch ? 0px : root.gap * 0.92px;
+                        appearance: root.appearance; base-width: island-bar.compact-width;
+                        y: root.notch ? 0px : min(parent.height - self.height, root.gap * 0.92px);
                         x: 16px + root.position-index * (parent.width - self.width - 32px) / 2;
-                        width: island-bar.compact-width + 2 * self.shoulder; height: 54 * self.u;
+                        width: self.compact-width + 2 * self.shoulder; height: self.compact-height;
                         island-bar := IslandBar {
                             width: surface.content-width; u: surface.u;
                             assistant: root.assistant; motion: root.motion;

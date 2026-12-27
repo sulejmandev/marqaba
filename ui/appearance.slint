@@ -1,0 +1,127 @@
+import { ColorField, Label, RangeControl, ShapePicker } from "controls.slint";
+import { SurfaceStyle } from "surface.slint";
+
+component Field inherits Rectangle {
+    in property <bool> arabic;
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> invalid;
+    in property <length> label-width: 92px;
+    out property <length> control-width: self.width - label-width;
+    background: transparent;
+    Label {
+        x: root.arabic ? parent.width - self.width : 0;
+        width: root.label-width - 6px;
+        y: root.hint == "" ? (parent.height - self.height) / 2 : parent.height / 2 - 20px;
+        height: 21px;
+        arabic: root.arabic;
+        text: root.label; font-weight: 600;
+    }
+    if root.hint != "": Label {
+        x: root.arabic ? parent.width - self.width : 0;
+        y: parent.height / 2 + 1px; height: 18px;
+        width: root.label-width - 4px;
+        arabic: root.arabic; text: root.hint;
+        color: root.invalid ? #ff9990 : #a1a1a1; font-size: 12px;
+    }
+    Rectangle {
+        x: root.arabic ? 0 : root.label-width;
+        width: root.control-width;
+        background: transparent;
+        @children
+    }
+}
+
+component PercentField inherits Field {
+    in property <color> accent;
+    in property <int> low;
+    in property <int> high: 100;
+    in-out property <int> value;
+    callback updated;
+    RangeControl {
+        arabic: root.arabic; accent: root.accent; suffix: "%";
+        low: root.low; high: root.high; value <=> root.value;
+        updated => { root.updated(); }
+    }
+}
+
+// Leave 184px below this editor for the shared preview at the minimum size.
+export component AppearanceSettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <bool> valid;
+    in-out property <string> hex;
+    in-out property <bool> notch;
+    in-out property <int> size-pct: 100;
+    in-out property <int> transparency: 8;
+    in-out property <SurfaceStyle> appearance;
+    callback updated;
+    callback edit-color(string);
+    callback choose-color(color);
+
+    private property <length> gutter: clamp(self.width * 0.04, 24px, 40px);
+    private property <length> column: (self.width - gutter) / 2;
+    private property <length> first: arabic ? column + gutter : 0px;
+    private property <length> second: arabic ? 0px : column + gutter;
+    private property <length> step: self.height / 3;
+    height: 240px;
+    background: transparent;
+    for i in 3: Rectangle {
+        x: 0; y: (i + 1) * root.step - 1px;
+        width: parent.width; height: 1px;
+        background: #292929;
+    }
+
+    shape-row := Field {
+        x: root.first; y: 0; width: root.column; height: root.step;
+        arabic: root.arabic; label: root.arabic ? "الشكل" : "Shape";
+        ShapePicker {
+            width: min(238px, shape-row.control-width);
+            x: root.arabic ? shape-row.control-width - self.width : 0;
+            arabic: root.arabic; notch <=> root.notch;
+            updated => { root.updated(); }
+        }
+    }
+    color-row := Field {
+        x: root.second; y: 0; width: root.column; height: root.step;
+        arabic: root.arabic; label: root.arabic ? "لون التمييز" : "Accent";
+        invalid: !root.valid;
+        hint: root.valid ? "" : root.arabic ? "أدخل ٦ خانات" : "Use six digits";
+        ColorField {
+            x: root.arabic ? color-row.control-width - self.width : 0;
+            accent: root.accent; valid: root.valid; arabic: root.arabic;
+            hex <=> root.hex;
+            edited(value) => { root.edit-color(value); }
+            choose(shade) => { root.choose-color(shade); }
+        }
+    }
+
+    PercentField {
+        x: root.first; y: root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "المقياس" : "Scale";
+        low: 80; high: 125; value <=> root.size-pct;
+        updated => { root.updated(); }
+    }
+    PercentField {
+        x: root.second; y: root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "الشفافية" : "Transparency";
+        low: 0; high: 60; value <=> root.transparency;
+        updated => { root.updated(); }
+    }
+    PercentField {
+        x: root.first; y: 2 * root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "العرض" : "Width";
+        low: 100; high: 150; value <=> root.appearance.width-pct;
+        updated => { root.updated(); }
+    }
+    PercentField {
+        x: root.second; y: 2 * root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "الارتفاع" : "Height";
+        low: 80; high: 150; value <=> root.appearance.height-pct;
+        updated => { root.updated(); }
+    }
+}

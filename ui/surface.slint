@@ -1,0 +1,70 @@
+@rust-attr(derive(serde::Serialize, serde::Deserialize))
+@rust-attr(serde(rename_all = "lowercase"))
+export enum Material { dark, light, glass }
+
+export struct SurfaceStyle {
+    width-pct: int,
+    height-pct: int,
+    roundness: int,
+    shadow: int,
+    material: Material,
+    blur: bool,
+}
+
+// The native window uses body-width plus two shoulders, rounded separately.
+// These dimensions never depend on the current window size during a resize.
+export component IslandSurface inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> notch;
+    in property <bool> highlight;
+    in property <color> accent;
+    in property <float> alpha: 0.92;
+    in property <SurfaceStyle> appearance: {
+        width-pct: 100, height-pct: 100, roundness: 100,
+        shadow: 0, material: Material.dark, blur: false,
+    };
+    in property <length> base-width: 226 * u;
+    in property <float> progress;
+    out property <length> compact-width: base-width * appearance.width-pct / 100;
+    out property <length> compact-height: 54 * u * appearance.height-pct / 100;
+    out property <length> body-width: compact-width + (368 * u * appearance.width-pct / 100 - compact-width) * progress;
+    out property <length> body-height: compact-height + 134 * u * progress;
+    out property <length> content-width: self.width - 2 * shoulder;
+    out property <length> shoulder: notch ? 12 * u : 0px;
+    out property <length> radius: (notch ? 18 * u : min(26 * u, compact-height / 2));
+    private property <brush> fill-brush: #111119.with-alpha(alpha);
+    private property <color> rim: highlight ? accent : transparent;
+    private property <length> rim-width: highlight ? 2px : 0px;
+    background: transparent;
+
+    if root.notch: Path {
+        width: parent.width; height: parent.height;
+        property <float> w: self.width / 1px;
+        property <float> h: self.height / 1px;
+        property <float> s: root.shoulder / 1px;
+        property <float> r: root.radius / 1px;
+        fill: root.fill-brush;
+        stroke: root.rim;
+        stroke-width: root.rim-width;
+        MoveTo { x: 0; y: 0; }
+        LineTo { x: w; y: 0; }
+        ArcTo { x: w - s; y: s; radius-x: s; radius-y: s; }
+        LineTo { x: w - s; y: h - r; }
+        ArcTo { x: w - s - r; y: h; radius-x: r; radius-y: r; sweep: true; }
+        LineTo { x: s + r; y: h; }
+        ArcTo { x: s; y: h - r; radius-x: r; radius-y: r; sweep: true; }
+        LineTo { x: s; y: s; }
+        ArcTo { x: 0; y: 0; radius-x: s; radius-y: s; }
+        Close {}
+    }
+    Rectangle {
+        x: root.shoulder; y: 0;
+        width: root.content-width; height: parent.height;
+        border-radius: root.notch ? 0px : root.radius;
+        background: root.notch ? transparent : root.fill-brush;
+        border-color: root.rim;
+        border-width: root.notch ? 0px : root.rim-width;
+        clip: true;
+        @children
+    }
+}
