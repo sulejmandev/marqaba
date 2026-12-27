@@ -10,6 +10,7 @@ slint::slint! {
     export { VisibilityOptions } from "ui/visibility.slint";
     export { HotkeyOptions } from "ui/hotkeys.slint";
     export { NotificationOptions } from "ui/notifications.slint";
+    export { ThemeEntry, ThemeList } from "ui/themes.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -31,6 +32,7 @@ mod placement;
 mod power;
 mod settings;
 mod startup;
+mod themes;
 mod tray;
 mod visibility;
 

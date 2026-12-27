@@ -77,6 +77,7 @@ impl Panel {
 
 fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_notifications((&value.notifications).into());
+    ui.set_themes((&value.themes).into());
     ui.set_island_layout((&value.island_layout).into());
     ui.set_hotkeys((&value.hotkeys).into());
     ui.set_visibility((&value.visibility).into());
@@ -159,6 +160,7 @@ impl Editor {
         }
         settings.displays.mode = ui.get_display_mode().into();
         settings.notifications = ui.get_notifications().into();
+        settings.themes = ui.get_themes().into();
         settings.island_layout = ui.get_island_layout().into();
         settings.hotkeys = ui.get_hotkeys().into();
         settings.visibility = ui.get_visibility().into();
@@ -189,6 +191,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
     crate::hotkeys::bind(&ui);
+    crate::themes::bind(&ui);
     let parent_pid = std::env::args()
         .nth(2)
         .and_then(|id| id.parse().ok())
@@ -218,7 +221,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let weak = ui.as_weak();
     ui.on_restore(move || {
         let ui = weak.unwrap();
+        // Restoring visual preferences must not delete named themes.
+        let themes = reset.borrow().saved.themes.clone();
         *reset.borrow_mut() = Editor::default();
+        reset.borrow_mut().saved.themes = themes;
         populate(&ui, &reset.borrow().saved);
         reset.borrow_mut().refresh(&ui, false);
         ui.invoke_updated();

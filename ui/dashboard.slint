@@ -1,3 +1,4 @@
+import { ThemeList, ThemeSettings } from "themes.slint";
 import { LivePreview } from "live-preview.slint";
 import { Overview } from "overview.slint";
 import { NotificationOptions, NotificationSettings } from "notifications.slint";
@@ -43,6 +44,10 @@ export component Dashboard inherits Window {
     in property <string> overview-ram;
     in property <string> overview-cpu;
     callback sample-overview;
+    in-out property <ThemeList> themes;
+    callback save-theme(string);
+    callback apply-theme(int);
+    callback delete-theme(int);
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -86,6 +91,7 @@ export component Dashboard inherits Window {
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
         page == Page.notifications ? (arabic ? "الإشعارات" : "Notifications") :
         page == Page.preview ? (arabic ? "معاينة مباشرة" : "Live preview") :
+        page == Page.themes ? (arabic ? "الثيمات" : "Themes") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -293,6 +299,14 @@ export component Dashboard inherits Window {
                 appearance: root.appearance; island-layout: root.island-layout; clock: root.clock;
                 size-pct: root.size-pct; transparency: root.transparency; notch: root.notch;
                 motion: root.motion; position-index: root.position-index; gap: root.gap;
+            }
+            if root.page == Page.themes: ThemeSettings {
+                width: rows.width; height: rows.height - 12px;
+                themes: root.themes; arabic: root.arabic; accent: root.accent;
+                appearance: root.appearance; transparency: root.transparency;
+                save-theme(name) => {root.save-theme(name);}
+                apply-theme(index) => {root.apply-theme(index);}
+                delete-theme(index) => {root.delete-theme(index);}
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {

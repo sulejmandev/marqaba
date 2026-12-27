@@ -1,0 +1,311 @@
+import { Button, Icon, Label } from "controls.slint";
+import { IslandSurface, Material, SurfaceStyle } from "surface.slint";
+
+export struct ThemeEntry {
+    name: string,
+    arabic-name: string,
+    accent: color,
+    appearance: SurfaceStyle,
+    transparency: int,
+}
+
+export struct ThemeList {
+    presets: [ThemeEntry],
+    saved: [ThemeEntry],
+    capacity: int,
+    name-limit: int,
+    error: string,
+}
+
+component PresetTile inherits Rectangle {
+    in property <ThemeEntry> entry;
+    in property <bool> arabic;
+    in property <bool> active;
+    in property <string> detail;
+    callback apply;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: active ? entry.accent : hit.has-hover ? #666 : #383838;
+    background: hit.pressed ? #333 : hit.has-hover ? #292929 : #202020;
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 52px;
+        border-top-left-radius: 8px; border-top-right-radius: 8px;
+        background: @linear-gradient(125deg, root.entry.accent.with-alpha(0.29), #ffffff09);
+        // Use the same surface as the island, including its rim, shadow and transparency.
+        sample := IslandSurface {
+            u: min(0.55px, (parent.width - 20px) / 255);
+            width: self.compact-width; height: self.compact-height;
+            appearance: root.entry.appearance;
+            alpha: 1 - root.entry.transparency / 100;
+            Rectangle {
+                x: 21 * sample.u; width: 19 * sample.u; height: self.width;
+                border-radius: self.width / 2; background: root.entry.accent;
+            }
+            Rectangle {
+                x: 51 * sample.u; width: 63 * sample.u; height: 7 * sample.u;
+                border-radius: 2px; background: sample.light ? #30313a : #f5f5f7;
+            }
+            for level[i] in [10, 21, 29, 15, 22, 10]: Rectangle {
+                x: sample.width - (64 - i * 8) * sample.u;
+                width: 4 * sample.u; height: level * sample.u;
+                border-radius: 2px; background: root.entry.accent;
+            }
+        }
+    }
+    name := Label {
+        x: root.arabic ? 34px : 12px; y: parent.height - 47px;
+        width: parent.width - 46px; height: 21px;
+        arabic: root.arabic; font-size: 13px; font-weight: 600;
+        text: root.arabic ? root.entry.arabic-name : root.entry.name;
+    }
+    if root.active: Icon {
+        x: root.arabic ? 10px : parent.width - self.width - 10px;
+        y: name.y + 2px; ink: root.entry.accent;
+        glyph: "M4 12L10 18L21 6";
+    }
+    Label {
+        x: 12px; y: parent.height - 26px; height: 18px; width: parent.width - 24px;
+        text: root.detail; arabic: root.arabic; font-size: 12px; color: #b8b8b8;
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer; accessible-role: button;
+        accessible-label: (root.arabic ? "تطبيق " : "Apply ") + name.text + " · " + root.detail;
+        clicked => { root.apply(); }
+    }
+}
+
+export component ThemeSettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <ThemeList> themes;
+    in property <color> accent;
+    in property <SurfaceStyle> appearance;
+    in property <int> transparency;
+    callback save-theme(string);
+    callback apply-theme(int);
+    callback delete-theme(int);
+
+    private property <length> tile-height: clamp(self.height * 0.23, 100px, 134px);
+    private property <length> tile-width: (self.width - 30px) / 4;
+    private property <int> count: themes.saved.length;
+    private property <bool> full: count >= themes.capacity;
+    private property <bool> show-error;
+    private property <string> draft;
+    private property <int> pending: -1;
+    private property <int> page;
+    private property <int> per-page: self.height < 490px ? 3 : 4;
+    private property <int> pages: max(1, ceil(count / per-page));
+    private property <int> start: min(page, pages - 1) * per-page;
+    private property <length> row-height: min(76px, (self.height - library.y - library.height) / per-page);
+    background: transparent;
+
+    pure function material-name(value: Material) -> string {
+        return value == Material.dark ? (arabic ? "داكنة" : "Dark") :
+            value == Material.light ? (arabic ? "فاتحة" : "Light") : (arabic ? "زجاجية" : "Glass");
+    }
+    pure function matches(entry: ThemeEntry) -> bool {
+        return entry.accent == accent && entry.appearance == appearance && entry.transparency == transparency;
+    }
+    function save() {
+        if !full {
+            pending = -1;
+            save-theme(draft);
+            show-error = themes.error != "";
+            if !show-error {
+                draft = "";
+                page = pages - 1;
+            }
+        }
+    }
+    Timer {
+        running: root.pending >= 0; interval: 5s;
+        triggered => { root.pending = -1; }
+    }
+    changed per-page => { page = 0; pending = -1; }
+
+    Label {
+        x: 0; y: 0; height: 23px; width: parent.width;
+        arabic: root.arabic; font-size: 15px; font-weight: 600;
+        text: root.arabic ? "سمات جاهزة" : "Presets";
+    }
+    Label {
+        x: root.arabic ? 0 : 146px; y: 0; height: 23px; width: parent.width - 146px;
+        arabic: !root.arabic; font-size: 12px; color: #ababab;
+        text: root.arabic ? "اختر سمة لتطبيقها على الجزيرة فورًا" : "Choose a preset to apply it immediately";
+    }
+    for preset[i] in root.themes.presets: PresetTile {
+        x: (root.arabic ? 3 - i : i) * (root.tile-width + 10px); y: 32px;
+        width: root.tile-width; height: root.tile-height;
+        entry: preset; arabic: root.arabic; active: root.matches(preset);
+        detail: root.material-name(preset.appearance.material) + "  ·  " + preset.transparency + "%";
+        apply => { root.pending = -1; root.apply-theme(-1 - i); }
+    }
+
+    editor := Rectangle {
+        x: 0; y: 32px + root.tile-height + 20px; width: parent.width; height: 73px;
+        private property <length> info-width: min(245px, self.width * 0.39);
+        Label {
+            x: root.arabic ? parent.width - self.width : 0; y: 0; height: 21px;
+            width: editor.info-width; arabic: root.arabic; font-weight: 600;
+            text: root.arabic ? "حفظ المظهر الحالي" : "Save current look";
+        }
+        Rectangle {
+            x: root.arabic ? parent.width - self.width : 0; y: 28px;
+            width: 13px; height: 13px; border-radius: 4px; background: root.accent;
+            border-color: #ffffff40; border-width: 1px;
+        }
+        Label {
+            x: root.arabic ? parent.width - self.width - 21px : 21px; y: 24px; height: 21px;
+            width: editor.info-width - 26px; arabic: root.arabic; color: #b8b8b8; font-size: 12px;
+            text: root.material-name(root.appearance.material) +
+                (root.arabic ? "  ·  الشفافية " : "  ·  Transparency ") + root.transparency + "%";
+        }
+        if root.full: Label {
+            x: root.arabic ? 0 : editor.info-width; y: 0; height: 48px;
+            width: parent.width - editor.info-width; arabic: root.arabic;
+            wrap: word-wrap; font-size: 13px; color: #b8b8b8;
+            text: root.arabic ? "المكتبة ممتلئة. احذف سمة لحفظ سمة جديدة."
+                : "Your library is full. Delete a theme to save a new one.";
+        }
+        if !root.full: Rectangle {
+            x: root.arabic ? 0 : editor.info-width; y: 0; width: parent.width - editor.info-width;
+            save := Button {
+                x: root.arabic ? 0 : parent.width - self.width; y: 3px;
+                label: root.arabic ? "حفظ" : "Save"; arabic: root.arabic; primary: true;
+                glyph: "M12 4V20M4 12H20";
+                activate => { root.save(); }
+            }
+            Rectangle {
+                x: root.arabic ? save.width + 10px : 0; y: 3px;
+                width: parent.width - save.width - 10px; height: 34px;
+                clip: true;
+                background: #1b1b1b; border-radius: 6px; border-width: 1px;
+                border-color: root.show-error ? #ff9990 : input.has-focus ? root.accent : #424242;
+                if root.draft == "": Label {
+                    x: 10px; width: parent.width - 20px; arabic: root.arabic;
+                    text: root.arabic ? "اسم السمة" : "Theme name"; font-size: 13px; color: #999;
+                }
+                input := TextInput {
+                    x: 10px; width: parent.width - 20px; single-line: true;
+                    text <=> root.draft; color: #eee; font-size: 13px; vertical-alignment: center;
+                    horizontal-alignment: root.arabic ? right : left;
+                    accessible-label: root.arabic ? "اسم السمة" : "Theme name";
+                    edited => { root.show-error = false; }
+                    accepted => { root.save(); }
+                }
+            }
+            Label {
+                x: 0; y: 40px; width: parent.width; height: 22px;
+                arabic: root.arabic; font-size: 12px; color: root.show-error ? #ff9990 : #aaa;
+                text: !root.show-error ?
+                    (root.arabic ? "حتى " + root.themes.name-limit + " حرفًا" : "Up to " + root.themes.name-limit + " characters") :
+                    root.themes.error == "duplicate" ?
+                        (root.arabic ? "الاسم مستخدم. اختر اسمًا آخر." : "This name is taken. Choose another.") :
+                        (root.arabic ? "استخدم حرفًا أو رقمًا على الأقل، بحد أقصى " + root.themes.name-limit + " حرفًا."
+                            : "Include a letter or number. Maximum " + root.themes.name-limit + " characters.");
+            }
+        }
+        Rectangle { y: parent.height - 1px; height: 1px; background: #303030; }
+    }
+
+    library := Rectangle {
+        x: 0; y: editor.y + editor.height + 6px; width: parent.width; height: 37px;
+        Label {
+            x: root.arabic ? 140px : 0; width: parent.width - 140px; arabic: root.arabic;
+            font-size: 15px; font-weight: 600;
+            text: (root.arabic ? "سماتي" : "My themes") + "  (" + root.count + "/" + root.themes.capacity + ")";
+        }
+        if root.pages > 1: Rectangle {
+            width: 120px; x: root.arabic ? 0 : parent.width - self.width;
+            Label {
+                horizontal-alignment: center; font-size: 12px; color: #c2c2c2;
+                text: min(root.page + 1, root.pages) + " / " + root.pages;
+            }
+            for direction[i] in [-1, 1]: Rectangle {
+                private property <bool> left-side: root.arabic ? i == 1 : i == 0;
+                x: left-side ? 0 : parent.width - self.width; width: 32px; height: 30px;
+                border-radius: 5px; background: hit.has-hover && hit.enabled ? #303030 : transparent;
+                Icon {
+                    x: 8px; y: 7px; width: 16px; height: 16px; ink: hit.enabled ? #eee : #555;
+                    glyph: left-side ? "M15 5L8 12L15 19" : "M9 5L16 12L9 19";
+                }
+                hit := TouchArea {
+                    enabled: i == 0 ? root.page > 0 : root.page + 1 < root.pages;
+                    mouse-cursor: pointer; accessible-role: button;
+                    accessible-label: i == 0 ? (root.arabic ? "السابق" : "Previous") : (root.arabic ? "التالي" : "Next");
+                    clicked => { root.pending = -1; root.page += direction; }
+                }
+            }
+        }
+    }
+    if root.count == 0: Rectangle {
+        x: 0; y: library.y + library.height + 6px; width: parent.width;
+        height: min(parent.height - self.y, 200px); border-radius: 8px;
+        border-width: 1px; border-color: #303030; background: #1b1b1b;
+        Icon {
+            x: (parent.width - self.width) / 2; y: parent.height / 2 - 44px;
+            width: 24px; height: 24px; ink: #ababab;
+            glyph: "M3 8L12 3L21 8L12 13Z M3 12L12 17L21 12 M3 16L12 21L21 16";
+        }
+        Label {
+            y: parent.height / 2 - 9px; height: 22px; horizontal-alignment: center; font-weight: 600;
+            text: root.arabic ? "لم تحفظ أي سمة بعد" : "No saved themes yet";
+        }
+        Label {
+            y: parent.height / 2 + 16px; height: 24px; horizontal-alignment: center;
+            font-size: 13px; color: #b0b0b0;
+            text: root.arabic ? "خصّص المظهر في إعدادات الجزيرة، ثم سمِّ السمة واحفظها هنا."
+                : "Customize the look in Island settings, then name and save it here.";
+        }
+    }
+    for i in min(root.per-page, root.count - root.start): Rectangle {
+        private property <int> index: root.start + i;
+        private property <ThemeEntry> entry: root.themes.saved[index];
+        private property <bool> confirming: root.pending == index;
+        private property <length> inset: root.arabic ? 210px : 34px;
+        x: 0; y: library.y + library.height + i * root.row-height;
+        width: parent.width; height: root.row-height;
+        Rectangle { y: parent.height - 1px; height: 1px; background: #292929; }
+        Rectangle {
+            x: root.arabic ? parent.width - self.width - 2px : 2px;
+            width: 20px; height: 20px; border-radius: 6px; background: entry.accent;
+            border-color: #ffffff38; border-width: 1px;
+        }
+        Label {
+            x: inset; y: parent.height / 2 - 21px; width: parent.width - 244px; height: 21px;
+            text: entry.name; arabic: root.arabic; overflow: elide; font-weight: 600;
+        }
+        Label {
+            x: inset; y: parent.height / 2; width: parent.width - 244px; height: 20px;
+            color: confirming ? #ff9990 : #ababab; arabic: root.arabic; font-size: 12px;
+            text: confirming ? (root.arabic ? "حذف هذه السمة؟" : "Delete this theme?") :
+                root.material-name(entry.appearance.material) + (root.arabic ? "  ·  الشفافية " : "  ·  Transparency ") +
+                entry.transparency + "%";
+        }
+        remove := Button {
+            x: root.arabic ? 0 : parent.width - self.width; arabic: root.arabic;
+            label: confirming ? (root.arabic ? "تأكيد الحذف" : "Confirm delete") : (root.arabic ? "حذف" : "Delete");
+            activate => {
+                if confirming {
+                    root.pending = -1;
+                    root.delete-theme(index);
+                    root.page = min(root.page, root.pages - 1);
+                    root.show-error = false;
+                } else { root.pending = index; }
+            }
+        }
+        if confirming || !root.matches(entry): Button {
+            x: root.arabic ? remove.width + 8px : remove.x - self.width - 8px;
+            arabic: root.arabic;
+            label: confirming ? (root.arabic ? "إلغاء" : "Cancel") : (root.arabic ? "تطبيق" : "Apply");
+            activate => {
+                if !confirming { root.apply-theme(index); }
+                root.pending = -1;
+            }
+        }
+        if !confirming && root.matches(entry): Label {
+            x: root.arabic ? remove.width + 14px : remove.x - self.width - 14px;
+            width: self.preferred-width; font-size: 13px; color: #bbb;
+            text: root.arabic ? "مطبّقة" : "Applied";
+        }
+    }
+}
