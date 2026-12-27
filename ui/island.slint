@@ -335,7 +335,8 @@ export component Island inherits Window {
                 private property <bool> sidebar: root.page == 0 && (cards.length > 0 || actions.length > 0);
                 private property <length> side-width: 205*root.unit;
                 if pane.sidebar && pane.actions.length > 0 && !root.hovering-file: QuickActions {
-                    width: pane.side-width; height: 24*root.unit;
+                    stacked: pane.cards.length == 0;
+                    width: pane.side-width; height: self.stacked ? parent.height : 24*root.unit;
                     x: parent.width - self.width; y: parent.height - self.height;
                     u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
                     actions: pane.actions; time: root.timer-text; running: root.timing;
