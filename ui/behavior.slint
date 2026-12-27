@@ -62,7 +62,7 @@ export component BehaviorSettings inherits Rectangle {
     SwitchRow {
         y: 2 * root.step; height: root.step; arabic: root.arabic;
         label: root.arabic ? "الإغلاق عند مغادرة المؤشر" : "Close on pointer leave";
-         accent: root.accent;
+        disabled: root.options.pinned; accent: root.accent;
         checked <=> root.options.close-on-leave;
         updated => { root.updated(); }
     }
@@ -70,7 +70,7 @@ export component BehaviorSettings inherits Rectangle {
         y: 3 * root.step; height: root.step; arabic: root.arabic;
         label: root.arabic ? "تأخير الإغلاق" : "Close delay";
         hint: root.arabic ? "بعد مغادرة المؤشر للجزيرة." : "After the pointer leaves.";
-        disabled: !root.options.close-on-leave;
+        disabled: root.options.pinned || !root.options.close-on-leave;
         accent: root.accent; maximum: 3000;
         milliseconds <=> root.options.close-delay-ms;
         updated => { root.updated(); }
@@ -78,8 +78,16 @@ export component BehaviorSettings inherits Rectangle {
     SwitchRow {
         y: 4 * root.step; height: root.step; arabic: root.arabic;
         label: root.arabic ? "الإغلاق عند النقر خارج الجزيرة" : "Close on outside click";
-         accent: root.accent;
+        disabled: root.options.pinned; accent: root.accent;
         checked <=> root.options.close-on-outside;
+        updated => { root.updated(); }
+    }
+    SwitchRow {
+        y: 5 * root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "تثبيت الجزيرة" : "Pin island";
+        hint: root.arabic ? "تبقى مفتوحة حتى تغلقها يدويًا." : "Keep open until closed manually.";
+        accent: root.accent;
+        checked <=> root.options.pinned;
         updated => { root.updated(); }
     }
 }

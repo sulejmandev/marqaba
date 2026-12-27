@@ -90,7 +90,9 @@ impl State {
             self.inside = inside;
             self.pending = match (inside, self.expanded) {
                 (true, false) if self.options.open_on_hover => Some(Action::Expand),
-                (false, true) if self.options.close_on_leave => Some(Action::Collapse),
+                (false, true) if self.options.close_on_leave && !self.options.pinned => {
+                    Some(Action::Collapse)
+                }
                 _ => None,
             };
         }
@@ -100,7 +102,9 @@ impl State {
         self.options = options.normalized();
         match self.pending {
             Some(Action::Expand) if !options.open_on_hover => self.pending = None,
-            Some(Action::Collapse) if !options.close_on_leave => self.pending = None,
+            Some(Action::Collapse) if !options.close_on_leave || options.pinned => {
+                self.pending = None
+            }
             _ => {}
         }
     }
@@ -121,7 +125,7 @@ impl State {
     }
 
     fn watch_outside(self) -> bool {
-        self.expanded && self.options.close_on_outside
+        self.expanded && self.options.close_on_outside && !self.options.pinned
     }
 }
 
@@ -343,6 +347,43 @@ mod tests {
         state.hover(false);
         state.hover(true);
         assert_eq!(state.pending, Some(Action::Expand));
+    }
+
+    #[test]
+    fn reentry_and_pinning_cancel_leave_without_losing_preferences() {
+        let mut state = State::default();
+        state.configure(Behavior {
+            close_on_leave: true,
+            ..Behavior::default()
+        });
+        state.hover(true);
+        state.expanded(true);
+        state.hover(false);
+        assert_eq!(
+            state.delay(),
+            Some((Action::Collapse, Duration::from_millis(500)))
+        );
+        state.hover(true);
+        assert_eq!(state.delay(), None);
+        state.hover(false);
+        state.configure(Behavior {
+            pinned: true,
+            ..state.options
+        });
+        assert_eq!(state.delay(), None);
+        assert!(!state.watch_outside());
+        state.hover(true);
+        state.hover(false);
+        assert_eq!(state.delay(), None);
+        state.configure(Behavior {
+            pinned: false,
+            ..state.options
+        });
+        assert!(state.watch_outside());
+        assert_eq!(state.delay(), None);
+        state.hover(true);
+        state.hover(false);
+        assert_eq!(state.pending, Some(Action::Collapse));
     }
 
     #[test]
