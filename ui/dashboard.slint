@@ -94,6 +94,8 @@ export component Dashboard inherits Window {
     private property <string> screen-name: (arabic ? "الشاشة " : "Display ") + monitor-number;
     private property <string> dimensions: round((surface.compact-width + 2 * surface.shoulder) / 0.92px) + " × " + round(surface.compact-height / 0.92px) + " px";
 
+    callback show-assistant;
+    show-assistant => { root.page = Page.island; root.tab = IslandTab.assistant; }
     changed page => { reset-pending = false; }
     changed tab => { reset-pending = false; }
     Timer {

@@ -233,6 +233,7 @@ export component Island inherits Window {
     in-out property <bool> camera-error;
     function navigate(id: int) {
         if id == 11 { root.settings(); }
+        else if id == 8 {root.assistant-settings();}
         else if id == 12 { root.pinned = !root.pinned; root.pin(root.pinned); }
         else { root.page = id; }
     }
@@ -247,6 +248,7 @@ export component Island inherits Window {
     callback configure-behavior(BehaviorOptions);
     callback toggle;
     callback settings;
+    callback assistant-settings;
     callback exit-app;
 
     title: "Marqaba";

@@ -194,6 +194,16 @@ impl Host {
         let toggle_feed = feed.clone();
         ui.on_toggle(move || toggle_feed.toggle(&weak.unwrap()));
 
+        let assistant = commands.clone();
+        let weak = ui.as_weak();
+        ui.on_assistant_settings(move || {
+            let _ = assistant.try_send(Command::AssistantSettings);
+            if let Some(ui) = weak.upgrade()
+                && ui.get_expanded()
+            {
+                ui.invoke_toggle();
+            }
+        });
         let on_ready = commands.clone();
         let weak = ui.as_weak();
         ui.on_settings(move || {

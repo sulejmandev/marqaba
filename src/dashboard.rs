@@ -259,6 +259,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
             if weak
                 .upgrade_in_event_loop(move |ui| {
+                    if line == "assistant" {
+                        ui.invoke_show_assistant();
+                        return;
+                    }
                     if let Some(error) = line.strip_prefix("shortcuts ") {
                         ui.set_hotkey_error(error.into());
                         return;

@@ -9,6 +9,7 @@ use std::{
 pub enum Command {
     Ready,
     AgendaChanged,
+    AssistantSettings,
     Shortcut(crate::hotkeys::Action),
     Pause(i32),
     Dashboard,
@@ -80,6 +81,10 @@ impl Desktop {
                 self.visibility.pause(minutes);
                 self.manually_hidden = false;
                 self.update_visibility();
+            }
+            Command::AssistantSettings => {
+                self.process(Command::Dashboard);
+                self.panel.notify("assistant");
             }
             Command::Dashboard => {
                 if let Err(error) = self.panel.open(self.commands.clone(), &self.settings) {
