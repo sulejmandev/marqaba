@@ -18,6 +18,20 @@ export component Displays inherits Rectangle {
 
     y: 0; height: 420px;
     background: transparent;
+    SettingRow {
+        y: 0; height: 56px; arabic: root.arabic;
+        label: root.arabic ? "عرض الجزيرة" : "Show the island";
+        Choice {
+            options: root.arabic ? ["كل الشاشات", "شاشة واحدة"]
+                : ["One display", "All displays"];
+            selected: root.arabic ? 1 - root.mode : root.mode;
+            choose(index) => {
+                root.mode = root.arabic ? 1 - index : index;
+                root.updated();
+            }
+        }
+    }
+
     if root.monitor-count == 0: Label {
         x: 0; y: 72px; width: parent.width; height: 36px;
         arabic: root.arabic; color: #b4b4b4;

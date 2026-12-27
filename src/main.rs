@@ -94,6 +94,7 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
 }
 
 struct Host {
+    display_id: String,
     #[cfg(windows)]
     _drop_registration: Rc<RefCell<Option<drop_input::Registration>>>,
     ui: Island,
@@ -213,6 +214,7 @@ impl Host {
         ui.show()?;
 
         Ok(Self {
+            display_id: String::new(),
             #[cfg(windows)]
             _drop_registration: registration,
             ui,

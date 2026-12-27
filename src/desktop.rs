@@ -56,10 +56,35 @@ impl Desktop {
     }
 
     fn layout(&mut self, targets: &[displays::Target]) {
-        if let Some(target) = targets.first() {
+        if targets.is_empty() {
+            return;
+        }
+        // Reuse each window for its monitor even if the system reorders them.
+        // A single window also keeps its activity queue when its destination changes.
+        for (index, target) in targets.iter().enumerate() {
             let mut settings = self.settings.clone();
             target.apply(&mut settings);
-            crate::apply(&self.hosts[0].ui, &settings);
+            if let Some(found) = self.hosts.iter().position(|h| h.display_id == target.id) {
+                self.hosts.swap(index, found);
+            } else if self
+                .hosts
+                .get(index)
+                .is_none_or(|h| targets.iter().any(|t| t.id == h.display_id))
+            {
+                match Host::new(&settings, self.commands.clone()) {
+                    Ok(host) => self.hosts.insert(index, host),
+                    Err(error) => {
+                        eprintln!("Cannot create display island: {error}");
+                        return;
+                    }
+                }
+            }
+            let host = &mut self.hosts[index];
+            host.display_id.clone_from(&target.id);
+            crate::apply(&host.ui, &settings);
+        }
+        for host in self.hosts.drain(targets.len()..) {
+            let _ = host.ui.hide();
         }
     }
 

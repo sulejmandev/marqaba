@@ -50,6 +50,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_display_mode(value.displays.mode.index());
     ui.set_behavior(value.behavior.into());
     ui.set_appearance((&value.appearance).into());
     ui.set_arabic(value.arabic);
@@ -126,6 +127,7 @@ impl Editor {
         } else {
             layout.apply(settings);
         }
+        settings.displays.mode = ui.get_display_mode().into();
         settings.appearance = ui.get_appearance().into();
         settings.behavior = ui.get_behavior().into();
         settings.arabic = ui.get_arabic();

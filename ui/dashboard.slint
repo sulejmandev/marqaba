@@ -67,6 +67,7 @@ export component Dashboard inherits Window {
     in-out property <string> hex;
     in property <bool> valid: true;
     in property <string> clock;
+    in-out property <int> display-mode;
     in property <bool> fallback;
     in property <int> monitor-count;
     in property <int> monitor-number;
@@ -257,7 +258,7 @@ export component Dashboard inherits Window {
                 x:0; y:0; width:rows.width;
                 arabic: root.arabic; accent:root.accent;
                 monitor-count: root.monitor-count; monitor-number: root.monitor-number;
-                resolution: root.resolution; fallback: root.fallback;
+                resolution: root.resolution; fallback: root.fallback; mode <=> root.display-mode;
                 size-pct <=> root.size-pct; gap <=> root.gap;
                 position-index <=> root.position-index; transparency <=> root.transparency;
                 notch <=> root.notch;
