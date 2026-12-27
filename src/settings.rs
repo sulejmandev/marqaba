@@ -70,7 +70,7 @@ impl Settings {
         Self::parse(&data)
     }
 
-    fn parse(data: &[u8]) -> io::Result<Self> {
+    pub(crate) fn parse(data: &[u8]) -> io::Result<Self> {
         let mut value: Self = serde_json::from_slice(data)?;
         value.behavior = value.behavior.normalized();
         value.appearance.normalize();

@@ -185,6 +185,10 @@ impl Hotkeys {
         ]
     }
 
+    pub(crate) fn is_valid(&self) -> bool {
+        !self.bindings().1
+    }
+
     fn bindings(&self) -> (Bindings, bool) {
         let mut keys = [None; ACTIONS.len()];
         let mut invalid = false;

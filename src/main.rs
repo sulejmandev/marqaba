@@ -16,6 +16,7 @@ slint::slint! {
 mod activity;
 mod agenda;
 mod appearance;
+mod backup;
 mod behavior;
 mod dashboard;
 mod desktop;

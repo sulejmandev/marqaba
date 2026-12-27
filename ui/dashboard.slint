@@ -1,3 +1,4 @@
+import { BackupSettings } from "backup.slint";
 import { PerformanceSettings } from "performance.slint";
 import { ThemeList, ThemeSettings } from "themes.slint";
 import { LivePreview } from "live-preview.slint";
@@ -50,6 +51,11 @@ export component Dashboard inherits Window {
     callback apply-theme(int);
     callback delete-theme(int);
     in-out property <int> performance: 1;
+    in-out property <string> backup-path;
+    in property <string> backup-status;
+    in property <bool> backup-failed;
+    callback export-file;
+    callback import-file;
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -95,6 +101,7 @@ export component Dashboard inherits Window {
         page == Page.preview ? (arabic ? "معاينة مباشرة" : "Live preview") :
         page == Page.themes ? (arabic ? "الثيمات" : "Themes") :
         page == Page.performance ? (arabic ? "الأداء" : "Performance") :
+        page == Page.backup ? (arabic ? "النسخ والاستعادة" : "Backup & restore") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -315,6 +322,13 @@ export component Dashboard inherits Window {
                 width: rows.width; height: rows.height - 8px;
                 mode: root.performance; arabic: root.arabic; accent: root.accent;
                 select-mode(i) => { root.performance = i; root.updated(); }
+            }
+            if root.page == Page.backup: BackupSettings {
+                width: rows.width; height: rows.height;
+                arabic: root.arabic; accent: root.accent; path <=> root.backup-path;
+                status: root.backup-status; failed: root.backup-failed;
+                export-file => {root.export-file();}
+                import-file => {root.import-file();}
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {

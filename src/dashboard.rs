@@ -179,12 +179,86 @@ impl Editor {
         if let Err(error) = result {
             eprintln!("Saving settings: {error}");
         }
-        let mut out = io::stdout().lock();
-        if writeln!(out, "{}", serde_json::to_string(settings).unwrap()).is_err() {
-            let _ = slint::quit_event_loop();
-        }
+        send_settings(settings);
     }
 }
+
+// A restored file must be validated and saved before either window sees its contents.
+fn send_settings(settings: &Settings) {
+    let mut out = io::stdout().lock();
+    if writeln!(out, "{}", serde_json::to_string(settings).unwrap()).is_err() {
+        let _ = slint::quit_event_loop();
+    }
+}
+fn backup_status(ui: &Dashboard, result: io::Result<()>, import: bool) {
+    use io::ErrorKind;
+    let (en, ar) = match result.as_ref().err().map(io::Error::kind) {
+        None if import => ("Preferences restored.", "تمت استعادة التفضيلات."),
+        None => ("Backup exported.", "تم تصدير النسخة."),
+        Some(ErrorKind::AlreadyExists) => (
+            "File already exists. Choose a new name.",
+            "الملف موجود. اختر اسمًا آخر.",
+        ),
+        Some(ErrorKind::InvalidInput) => (
+            "Enter an absolute path ending in .json.",
+            "أدخل مسارًا كاملاً ينتهي بـ .json",
+        ),
+        Some(ErrorKind::InvalidData) => (
+            "Invalid or unsupported backup.",
+            "نسخة غير صالحة أو غير مدعومة.",
+        ),
+        Some(ErrorKind::NotFound) => (
+            "File or folder not found.",
+            "تعذّر العثور على الملف أو المجلد.",
+        ),
+        _ => (
+            "Unable to read or write this file.",
+            "تعذّرت قراءة الملف أو كتابته.",
+        ),
+    };
+    ui.set_backup_failed(result.is_err());
+    ui.set_backup_status(if ui.get_arabic() { ar } else { en }.into());
+}
+
+fn bind_backup(ui: &Dashboard, editor: Rc<RefCell<Editor>>) {
+    ui.set_backup_path(
+        crate::backup::default_path()
+            .to_string_lossy()
+            .as_ref()
+            .into(),
+    );
+    let current = editor.clone();
+    let weak = ui.as_weak();
+    ui.on_export_file(move || {
+        let ui = weak.unwrap();
+        let result = crate::backup::export(
+            std::path::Path::new(ui.get_backup_path().as_str()),
+            &current.borrow().saved,
+        );
+        backup_status(&ui, result, false);
+    });
+    let weak = ui.as_weak();
+    ui.on_import_file(move || {
+        let ui = weak.unwrap();
+        let result = crate::backup::read(std::path::Path::new(ui.get_backup_path().as_str()))
+            .and_then(|settings| {
+                settings.save()?;
+                populate(&ui, &settings);
+                let mut editor = editor.borrow_mut();
+                *editor = Editor {
+                    saved: settings,
+                    displayed_id: None,
+                };
+                editor.refresh(&ui, false);
+                send_settings(&editor.saved);
+                ui.set_saved(true);
+                ui.set_save_error(false);
+                Ok(())
+            });
+        backup_status(&ui, result, true);
+    });
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut first_line = String::new();
     io::stdin().read_line(&mut first_line)?;
@@ -216,6 +290,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         saved: current,
         displayed_id: None,
     }));
+    bind_backup(&ui, editor.clone());
     let edits = editor.clone();
     let weak = ui.as_weak();
     ui.on_updated(move || edits.borrow_mut().publish(&weak.unwrap()));

@@ -1,0 +1,136 @@
+import { Button, Icon, Label } from "controls.slint";
+
+export component BackupSettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent: #ff7428;
+    in-out property <string> path;
+    in property <string> status;
+    in property <bool> failed;
+    callback export-file();
+    callback import-file();
+
+    min-width: 610px;
+    min-height: 444px;
+    background: #181818;
+    private property <bool> confirming;
+    private property <bool> edited-path;
+    changed path => { root.confirming = false; }
+
+    Icon {
+        x: root.arabic ? parent.width - self.width : 0; y: 5px;
+        width: 22px; height: 22px; ink: root.accent;
+        glyph: "M3 4H21V9H3Z M5 9V20H19V9 M9 13H15";
+    }
+    Label {
+        x: root.arabic ? 0 : 32px; y: 0;
+        width: parent.width - 32px; height: 32px;
+        arabic: root.arabic; font-size: 16px; font-weight: 600;
+        text: root.arabic ? "نسخة محلية من التفضيلات" : "Local preferences backup";
+    }
+    Label {
+        y: 36px; height: 44px; width: parent.width;
+        arabic: root.arabic; color: #b4b4b4; font-size: 13px;
+        wrap: word-wrap;
+        text: root.arabic
+            ? "تشمل النسخة تفضيلات مرقبة فقط. تبقى المواعيد والبيانات الأخرى وإعداد التشغيل عند تسجيل الدخول دون تغيير."
+            : "Only Marqaba preferences are included. Meetings, other app data and launch at sign-in stay unchanged.";
+    }
+
+    path-label := Label {
+        y: 99px; height: 23px; width: parent.width;
+        arabic: root.arabic; font-weight: 600;
+        text: root.arabic ? "مسار ملف النسخة الاحتياطية" : "Backup file path";
+    }
+    Rectangle {
+        y: 130px; width: parent.width; height: 40px;
+        clip: true;
+        border-radius: 6px; border-width: 1px;
+        border-color: entry.has-focus ? root.accent : #414141;
+        background: #121212;
+        entry := TextInput {
+            x: 11px; width: parent.width - 22px; height: parent.height;
+            single-line: true; vertical-alignment: center; horizontal-alignment: left;
+            font-size: 13px; color: #ededed;
+            accessible-label: path-label.text;
+            text <=> root.path;
+            edited => { root.confirming = false; root.edited-path = true; }
+            key-pressed(event) => {
+                if event.text == Key.Escape && root.confirming {
+                    root.confirming = false;
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+    Label {
+        y: 176px; height: 36px; width: parent.width;
+        arabic: root.arabic; font-size: 13px; color: #aaa; wrap: word-wrap;
+        text: root.arabic
+            ? "أدخل المسار الكامل لملف JSON جديد للتصدير أو لنسخة موجودة للاستيراد."
+            : "Enter the full path to a new JSON file for export or an existing backup for import.";
+    }
+
+    save := Button {
+        x: root.arabic ? parent.width - self.width : 0; y: 227px;
+        arabic: root.arabic; primary: true;
+        label: root.arabic ? "تصدير نسخة" : "Export backup";
+        glyph: "M12 16V3 M6 9L12 3L18 9 M4 14V21H20V14";
+        activate => {
+            root.confirming = false;
+            root.edited-path = false;
+            root.export-file();
+        }
+    }
+    Button {
+        x: root.arabic ? save.x - self.width - 10px : save.width + 10px; y: save.y;
+        arabic: root.arabic;
+        label: root.arabic ? "استيراد نسخة" : "Import backup";
+        glyph: "M12 3V16 M6 10L12 16L18 10 M4 14V21H20V14";
+        activate => { root.confirming = true; }
+    }
+
+    // Keep confirmation away from Import so a double click cannot replace preferences.
+    if root.confirming: Rectangle {
+        y: 285px; height: 142px; width: parent.width;
+        border-radius: 8px; border-width: 1px;
+        border-color: #67462c; background: #261f1a;
+        Label {
+            x: 16px; y: 10px; width: parent.width - 32px; height: 28px;
+            arabic: root.arabic; font-weight: 600; color: #ffd2ac;
+            text: root.arabic ? "استبدال التفضيلات الحالية؟" : "Replace current preferences?";
+        }
+        Label {
+            x: 16px; y: 38px; width: parent.width - 32px; height: 43px;
+            arabic: root.arabic; font-size: 13px; color: #ded4cc; wrap: word-wrap;
+            text: root.arabic
+                ? "ستحلّ تفضيلات الملف المحدد أعلاه محل تفضيلاتك الحالية. صدّر نسخة أولًا إذا أردت الاحتفاظ بها."
+                : "The file above will replace your current preferences. Export a copy first if you want to keep them.";
+        }
+        replace := Button {
+            x: root.arabic ? parent.width - self.width - 16px : 16px; y: 93px;
+            arabic: root.arabic; primary: true;
+            label: root.arabic ? "تأكيد الاستبدال" : "Replace preferences";
+            activate => {
+                root.confirming = false;
+                root.edited-path = false;
+                root.import-file();
+            }
+        }
+        Button {
+            x: root.arabic ? replace.x - self.width - 10px : replace.x + replace.width + 10px;
+            y: replace.y; arabic: root.arabic;
+            label: root.arabic ? "إلغاء" : "Cancel";
+            activate => { root.confirming = false; }
+        }
+    }
+    if !root.confirming: Label {
+        y: 285px; width: parent.width; height: 72px;
+        arabic: root.arabic; font-size: 13px; wrap: word-wrap; overflow: elide;
+        private property <bool> has-status: !root.edited-path && root.status != "";
+        color: !self.has-status ? #aaa : root.failed ? #ff9990 : #95d7b9;
+        text: self.has-status ? root.status : root.arabic
+            ? "لن يُستبدل أي ملف موجود عند التصدير. الحد الأقصى لحجم النسخة ٢٥٦ كيلوبايت."
+            : "Export keeps existing files intact. Maximum backup size is 256 KiB.";
+    }
+}
