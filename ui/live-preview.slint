@@ -1,0 +1,207 @@
+import { Choice, Label } from "controls.slint";
+import { Assistant, Companion, IslandBar } from "island.slint";
+import { IslandLayoutView } from "island-layout.slint";
+import { IslandSurface, Material, SurfaceStyle } from "surface.slint";
+import { IslandToolbar } from "toolbar.slint";
+import { Player } from "player.slint";
+import { HomeCards } from "home-cards.slint";
+import { QuickActions } from "quick-actions.slint";
+
+// Mirror the home pane without connecting any of the island's commands.
+component SampleHome inherits Rectangle {
+    in property <length> u;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <IslandLayoutView> layout;
+    private property <bool> cards: layout.cards.length > 0;
+    private property <bool> actions: layout.actions.length > 0;
+    private property <length> side-width: 205 * u;
+
+    Player {
+        x: 0; y: 0; height: parent.height;
+        width: parent.width - (root.cards || root.actions ? root.side-width + 10 * root.u : 0px);
+        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+        available: true; playing: true;
+        track: root.arabic ? "ضوء الغروب" : "Sunset Glow";
+        artist: root.arabic ? "مرقبة" : "Marqaba";
+        seconds: 84; duration-seconds: 210;
+    }
+    if root.cards: HomeCards {
+        x: parent.width - self.width; y: 0; width: root.side-width;
+        height: parent.height - (root.actions ? 31 * root.u : 0px);
+        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+        cards: root.layout.cards;
+        meeting-time: "14:30"; meeting-title: root.arabic ? "اجتماع الفريق" : "Team meeting";
+        meeting-detail: root.arabic ? "اليوم" : "Today";
+        power-label: root.arabic ? "البطارية" : "Battery";
+        power-detail: root.arabic ? "جارٍ الشحن" : "Charging";
+        percent: 78; charging: true;
+    }
+    if root.actions: QuickActions {
+        stacked: !root.cards;
+        x: parent.width - self.width; y: parent.height - self.height;
+        width: root.side-width; height: self.stacked ? parent.height : 24 * root.u;
+        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+        actions: root.layout.actions; time: "25:00"; count: 2;
+    }
+}
+
+export component LivePreview inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent: #ff7428;
+    in property <Assistant> assistant;
+    in property <SurfaceStyle> appearance: {
+        width-pct: 100, height-pct: 100, roundness: 100,
+        shadow: 0, material: Material.dark, blur: false,
+    };
+    in property <IslandLayoutView> island-layout: {
+        tabs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        cards: [0, 1], actions: [0, 1, 2],
+    };
+    in property <int> size-pct: 100;
+    in property <int> transparency: 8;
+    in property <bool> notch;
+    in property <bool> motion;
+    in property <string> clock: "10:08";
+    in property <int> position-index: 1;
+    in property <int> gap: 12;
+
+    private property <int> mode: 2;
+    private property <bool> light-backdrop;
+    private property <bool> expanded: mode >= 2;
+    private property <bool> dropping: mode == 3;
+    private property <int> remaining: 1000;
+    private property <string> countdown: floor(remaining / 60) + ":" +
+        (mod(remaining, 60) < 10 ? "0" : "") + mod(remaining, 60);
+    Timer {
+        running: root.mode == 1; interval: 1s;
+        triggered => { root.remaining = root.remaining > 1 ? root.remaining - 1 : 1500; }
+    }
+
+    modes := Choice {
+        x: root.arabic ? parent.width - self.width : 0; y: 0;
+        width: min(parent.width - backdrop.width - 16px, 460px);
+        options: root.arabic ? ["تفاعلية", "موسّعة", "مباشرة", "خاملة"]
+            : ["Idle", "Live", "Expanded", "Interactive"];
+        selected: root.arabic ? 3 - root.mode : root.mode;
+        choose(i) => { root.mode = root.arabic ? 3 - i : i; }
+    }
+    backdrop := Choice {
+        x: root.arabic ? 0 : parent.width - self.width; y: 0; width: 226px;
+        options: root.arabic ? ["خلفية فاتحة", "خلفية داكنة"] : ["Dark backdrop", "Light backdrop"];
+        selected: root.light-backdrop != root.arabic ? 1 : 0;
+        choose(i) => { root.light-backdrop = i == (root.arabic ? 0 : 1); }
+    }
+
+    stage := Rectangle {
+        x: 0; y: 51px; width: parent.width; height: parent.height - self.y - 78px;
+        border-radius: 8px; clip: true;
+        background: root.light-backdrop ? #e1e2e5 : #242426;
+        border-width: 1px; border-color: root.light-backdrop ? #bcbcbc : #38383a;
+        private property <color> grid: root.light-backdrop ? #00000009 : #ffffff08;
+        for column in ceil(self.width / 30px): Rectangle {
+            x: 14px + column * 30px; width: 1px; background: stage.grid;
+        }
+        for row in ceil(self.height / 30px): Rectangle {
+            y: 14px + row * 30px; height: 1px; background: stage.grid;
+        }
+
+        // Scale the whole scene, including the edge insets, only when needed.
+        private property <length> native-u: root.size-pct / 100 * 1px;
+        private property <length> offset: root.notch ? 0px : root.gap * 1px;
+        private property <float> fit: !root.expanded ? 1 : min(1,
+            self.width / (640 * native-u * root.appearance.width-pct / 100 + 32px),
+            (self.height - 12px) / (219 * native-u + offset));
+        surface := IslandSurface {
+            u: stage.native-u * stage.fit;
+            notch: root.notch; appearance: root.appearance;
+            accent: root.accent; alpha: 1 - root.transparency / 100;
+            base-width: bar.compact-width; progress: root.expanded ? 1 : 0;
+            highlight: root.dropping;
+            width: self.body-width + 2 * self.shoulder; height: self.body-height;
+            private property <length> inset: 16px * stage.fit - self.shoulder;
+            x: root.position-index == 0 ? inset : root.position-index == 2
+                ? parent.width - self.width - inset : (parent.width - self.width) / 2;
+            y: stage.offset * stage.fit;
+
+            bar := IslandBar {
+                visible: !root.expanded;
+                width: surface.content-width; u: surface.u; light: surface.light;
+                assistant: root.assistant; motion: root.motion && !root.expanded;
+                accent: root.accent; clock: root.clock; arabic: root.arabic;
+                activity: {
+                    title: root.countdown, detail: root.arabic ? "المؤقت" : "Timer",
+                    percent: floor((1500 - root.remaining) / 15), attention: false,
+                    position: root.mode == 1 ? 1 : 0, count: root.mode == 1 ? 1 : 0,
+                };
+            }
+            if root.expanded: Rectangle {
+                width: surface.content-width; height: surface.body-height;
+                IslandToolbar {
+                    x: 0; y: 0; width: parent.width; height: 44 * surface.unit;
+                    u: surface.unit; light: surface.light; accent: root.accent;
+                    arabic: root.arabic; tabs: root.island-layout.tabs; selected: 0;
+                }
+                Rectangle {
+                    y: 0; width: 85 * surface.unit; height: 24 * surface.unit;
+                    background: surface.light ? #e6e6ea : #111113;
+                    border-bottom-left-radius: 11 * surface.unit;
+                    border-bottom-right-radius: 11 * surface.unit;
+                    if root.assistant != Assistant.hidden: Companion {
+                        u: 0.54 * surface.unit; style: root.assistant;
+                        accent: root.accent; motion: root.motion;
+                    }
+                    if root.assistant == Assistant.hidden: Text {
+                        text: root.clock; font-size: 11 * surface.unit;
+                        color: surface.light ? #333 : #bbb;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    x: 13 * surface.unit; y: 44 * surface.unit;
+                    width: parent.width - 26 * surface.unit; height: 162 * surface.unit;
+                    if !root.dropping: SampleHome {
+                        u: surface.unit; light: surface.light; accent: root.accent;
+                        arabic: root.arabic; layout: root.island-layout;
+                    }
+                    if root.dropping: Rectangle {
+                        background: surface.light ? #e7e7eb : #151516;
+                        border-radius: 14 * surface.unit;
+                        Text {
+                            text: root.arabic ? "أفلت هنا للمعاينة" : "Release to preview";
+                            horizontal-alignment: center; vertical-alignment: center;
+                            font-size: 15 * surface.unit; color: surface.light ? #141418 : #fafafa;
+                        }
+                    }
+                }
+                // Keep the sample controls from responding to pointer input.
+                TouchArea {}
+            }
+        }
+    }
+
+    Label {
+        x: root.arabic ? 170px : 0; y: stage.y + stage.height + 10px;
+        width: parent.width - 170px; height: 22px;
+        arabic: root.arabic; font-weight: 600;
+        text: root.mode == 0 ? (root.arabic ? "الجزيرة بلا نشاط" : "No active tasks")
+            : root.mode == 1 ? (root.arabic ? "عدّ تنازلي للمؤقت" : "Timer countdown")
+            : root.dropping ? (root.arabic ? "عند سحب ملف فوق الجزيرة" : "Dragging a file over the island")
+            : (root.arabic ? "الرئيسية بالترتيب الذي اخترته" : "Home with your current layout");
+    }
+    Label {
+        x: root.arabic ? 0 : parent.width - self.width; y: stage.y + stage.height + 10px;
+        width: 165px; height: 22px; arabic: !root.arabic;
+        font-size: 12px; color: #b6b6b6;
+        text: round(surface.width / (stage.fit * 1px)) + " × " +
+            round(surface.height / (stage.fit * 1px)) + " px" +
+            (stage.fit < 1 ? "   ·   " + round(stage.fit * 100) + "%" : "");
+    }
+    Label {
+        x: 0; y: stage.y + stage.height + 34px; width: parent.width; height: 21px;
+        arabic: root.arabic; font-size: 13px; color: #ababab;
+        text: root.arabic ? "بيانات توضيحية فقط. لا تعمل الأزرار ولا تُستقبل الملفات في المعاينة."
+            : "Sample data only. Island controls and file drops are disabled in this preview.";
+    }
+}

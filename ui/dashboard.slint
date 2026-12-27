@@ -1,3 +1,4 @@
+import { LivePreview } from "live-preview.slint";
 import { Overview } from "overview.slint";
 import { NotificationOptions, NotificationSettings } from "notifications.slint";
 import { LayoutEditor, IslandLayoutView } from "island-layout.slint";
@@ -84,6 +85,7 @@ export component Dashboard inherits Window {
         page == Page.visibility ? (arabic ? "الظهور" : "Visibility") :
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
         page == Page.notifications ? (arabic ? "الإشعارات" : "Notifications") :
+        page == Page.preview ? (arabic ? "معاينة مباشرة" : "Live preview") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -284,6 +286,13 @@ export component Dashboard inherits Window {
                 options <=> root.notifications;
                 updated => { root.updated(); }
                 test-notification => { root.test-notification(); }
+            }
+            if root.page == Page.preview: LivePreview {
+                width: rows.width; height: rows.height;
+                arabic: root.arabic; accent: root.accent; assistant: root.assistant;
+                appearance: root.appearance; island-layout: root.island-layout; clock: root.clock;
+                size-pct: root.size-pct; transparency: root.transparency; notch: root.notch;
+                motion: root.motion; position-index: root.position-index; gap: root.gap;
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {
