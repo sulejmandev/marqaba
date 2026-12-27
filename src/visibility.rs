@@ -152,12 +152,15 @@ pub struct Controller {
     dashboard_pid: Cell<Option<u32>>,
     // Session-only. Count time spent asleep as part of the pause.
     pause_window: Cell<Option<(SystemTime, Duration)>>,
+    last_poll: Cell<Option<SystemTime>>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct State {
     fullscreen: Option<Bounds>,
     paused: bool,
+    /// Refresh placement, display inventory and clock after a long gap.
+    pub resumed: bool,
 }
 
 impl State {
@@ -200,14 +203,29 @@ impl Controller {
         false
     }
 
+    // The regular UI timer also covers platforms without power events. A
+    // suspend, blocked event loop or clock change can all warrant a refresh.
+    fn resumed_at(&self, now: SystemTime) -> bool {
+        self.last_poll.replace(Some(now)).is_some_and(|previous| {
+            !matches!(now.duration_since(previous), Ok(gap) if gap < Duration::from_secs(5))
+        })
+    }
+
+    /// Call once per maintenance tick, at a cadence well below five seconds.
     pub fn poll(&self, settings: &Visibility) -> State {
-        let paused = self.paused();
+        let now = SystemTime::now();
+        let resumed = self.resumed_at(now);
+        let paused = self.paused_at(now);
         let fullscreen = if !paused && (settings.hide_fullscreen || settings.needs_name()) {
             native::foreground(self.dashboard_pid.get(), settings)
         } else {
             None
         };
-        State { fullscreen, paused }
+        State {
+            fullscreen,
+            paused,
+            resumed,
+        }
     }
 }
 
@@ -442,5 +460,16 @@ mod tests {
         assert!(state.hidden_at(0, 0));
         controller.pause(0);
         assert!(!controller.paused());
+    }
+
+    #[test]
+    fn wake_requests_one_refresh_then_returns_to_regular_cadence() {
+        let controller = Controller::default();
+        let start = SystemTime::UNIX_EPOCH;
+        assert!(!controller.resumed_at(start));
+        assert!(!controller.resumed_at(start + Duration::from_secs(1)));
+        assert!(controller.resumed_at(start + Duration::from_secs(2000)));
+        assert!(!controller.resumed_at(start + Duration::from_secs(2001)));
+        assert!(controller.resumed_at(start));
     }
 }

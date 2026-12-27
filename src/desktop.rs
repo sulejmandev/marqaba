@@ -121,6 +121,9 @@ impl Desktop {
     fn update_visibility(&mut self) {
         self.visibility.set_dashboard_pid(self.panel.pid());
         let state = self.visibility.poll(&self.settings.visibility);
+        if state.resumed {
+            self.refresh(true);
+        }
         if self.paused != self.visibility.paused() {
             self.paused = self.visibility.paused();
             self.panel.notify(&format!("paused {}", self.paused));
