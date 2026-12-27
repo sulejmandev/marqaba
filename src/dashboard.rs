@@ -72,6 +72,13 @@ fn publish(ui: &Dashboard) {
         monitor: (ui.get_monitor_number() - 1).max(0) as usize,
         accent: ui.get_accent().as_argb_encoded() & 0xffffff,
     };
+    // The dashboard owns edits. Acknowledge them only after the atomic write succeeds.
+    let result = settings.save();
+    ui.set_saved(result.is_ok());
+    ui.set_save_error(result.is_err());
+    if let Err(error) = result {
+        eprintln!("Saving settings: {error}");
+    }
     let mut out = io::stdout().lock();
     if writeln!(out, "{}", serde_json::to_string(&settings).unwrap()).is_err() {
         let _ = slint::quit_event_loop();
@@ -105,6 +112,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     io::stdin().read_line(&mut first_line)?;
     let current = serde_json::from_str(&first_line)?;
     let ui = Dashboard::new()?;
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
 
     let weak = ui.as_weak();

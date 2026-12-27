@@ -46,10 +46,6 @@ fn configure(ui: &Island, settings: &Settings) {
 fn apply(ui: &Island, settings: Settings) {
     configure(ui, &settings);
     placement::place(ui);
-    if let Err(err) = settings.save() {
-        eprintln!("Saving settings: {err}");
-        ui.set_filename(err.to_string().into());
-    }
 }
 
 fn toggle(ui: &Island, animation: &Rc<Timer>) {
@@ -170,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name(renderer)
         .with_winit_window_attributes_hook(move |attrs| {
             if panel {
-                return attrs.with_resizable(false);
+                return attrs.with_theme(Some(slint::winit_030::winit::window::Theme::Dark));
             }
             #[cfg(windows)]
             let attrs = {

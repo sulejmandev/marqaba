@@ -1,0 +1,318 @@
+import { Assistant, Companion } from "island.slint";
+
+export component Label inherits Text {
+    in property <bool> arabic;
+    horizontal-alignment: arabic ? right : left;
+    vertical-alignment: center;
+    color: #ededed;
+    font-size: 14px;
+}
+
+export component Icon inherits Path {
+    in property <string> glyph;
+    in property <color> ink: #a8a8a8;
+    width: 18px; height: 18px;
+    viewbox-width: 24; viewbox-height: 24;
+    stroke-width: 1.45px; stroke: ink;
+    commands: glyph;
+}
+
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <bool> arabic;
+    in property <bool> primary;
+    callback activate;
+
+    height: 34px;
+    width: text-label.preferred-width + (glyph == "" ? 30px : 50px);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: primary ? #484848 : hit.has-hover ? #505050 : #343434;
+    background: hit.pressed ? #373737 : hit.has-hover ? #2b2b2b : primary ? #232323 : #191919;
+
+    if glyph != "": Icon {
+        x: root.arabic ? parent.width - 28px : 12px;
+        y: 9px; width: 16px; height: 16px;
+        glyph: root.glyph;
+    }
+    text-label := Label {
+        x: root.arabic || root.glyph == "" ? 15px : 35px;
+        width: self.preferred-width; height: parent.height;
+        font-size: 13px; font-weight: 550;
+        text: root.label;
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button; accessible-label: root.label;
+        clicked => { root.activate(); }
+    }
+}
+
+export component SettingRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> arabic;
+    in property <bool> disabled;
+    private property <length> label-width: self.width * 0.42;
+    out property <length> control-width: self.width - label-width;
+    height: 72px;
+    background: transparent;
+    Rectangle {
+        height: 1px; y: parent.height - 1px;
+        background: #292929;
+    }
+    Rectangle {
+        x: root.arabic ? parent.width - self.width : 0;
+        width: root.label-width - 15px;
+        opacity: root.disabled ? 0.55 : 1;
+        height: heading.height + (root.hint == "" ? 0px : detail.preferred-height + 3px);
+        background: transparent;
+        heading := Label {
+            y: 0; x: 0; width: parent.width; height: 21px;
+            arabic: root.arabic; text: root.label;
+            font-weight: 600;
+        }
+        detail := Label {
+            x: 0; y: 24px; width: parent.width;
+            height: self.preferred-height; wrap: word-wrap;
+            arabic: root.arabic; text: root.hint;
+            font-size: 13px; color: #a1a1a1;
+        }
+    }
+    Rectangle {
+        x: root.arabic ? 0 : root.label-width;
+        width: root.control-width;
+        opacity: root.disabled ? 0.5 : 1;
+        background: transparent;
+        @children
+    }
+}
+
+export component RangeControl inherits Rectangle {
+    in property <string> suffix;
+    in property <int> low;
+    in property <int> high;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <bool> disabled;
+    in-out property <int> value;
+    callback updated;
+    height: 36px;
+    background: transparent;
+    Rectangle {
+        width: 70px; height: 32px;
+        x: root.arabic ? 0 : parent.width - self.width;
+        border-radius: 5px;
+        background: #1b1b1b; border-width: 1px; border-color: #383838;
+        Text {
+            text: root.value + root.suffix; color: #efefef;
+            horizontal-alignment: center; font-size: 13px; vertical-alignment: center;
+        }
+    }
+    track := Rectangle {
+        width: parent.width - 108px; height: 3px; border-radius: 2px;
+        x: root.arabic ? parent.width - self.width - 7px : 7px;
+        background: #444;
+        Rectangle {
+            width: parent.width * (root.value - root.low) / (root.high - root.low);
+            x: 0; background: root.accent; border-radius: 2px;
+            Rectangle {
+                width: drag.has-hover ? 15px : 13px;
+                height: self.width; x: parent.width - self.width / 2;
+                background: #eee; border-radius: self.width/2;
+            }
+        }
+    }
+    drag := TouchArea {
+        enabled: !root.disabled;
+        width: track.width + 14px; x: track.x - 7px;
+        mouse-cursor: pointer;
+        function adjust() {
+            let next = round(root.low + clamp((self.mouse-x - 7px) / track.width, 0, 1) * (root.high - root.low));
+            if root.value != next {
+                root.value = next;
+                root.updated();
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { self.adjust(); }
+        }
+        moved => { if self.pressed { self.adjust(); } }
+    }
+}
+
+export component Choice inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback choose(int);
+    height: 35px;
+    background: #141414; border-color: #353535; border-width: 1px; border-radius: 7px;
+    for option[i] in options: Rectangle {
+        width: (parent.width - 6px) / root.options.length;
+        height: parent.height - 6px;
+        x: 3px + i * self.width;
+        border-radius: 5px;
+        background: i == root.selected ? #303030 : tap.has-hover ? #242424 : transparent;
+        Text {
+            horizontal-alignment: center; vertical-alignment: center;
+            text: option; font-size: 13px; font-weight: 550;
+            color: i == root.selected ? white : #b4b4b4;
+        }
+        tap := TouchArea {
+            accessible-role: button; accessible-label: option;
+            mouse-cursor: pointer;
+            clicked => {root.choose(i);}
+        }
+    }
+}
+
+export component ColorField inherits Rectangle {
+    in property <color> accent;
+    in property <bool> valid;
+    in property <bool> arabic;
+    in-out property <string> hex;
+    callback edited(string);
+    callback choose(color);
+
+    width: 156px; height: 35px;
+    border-radius: 6px; border-width: 1px;
+    background: #1b1b1b;
+    border-color: !root.valid ? #fa7268 : input.has-focus ? root.accent : #383838;
+    input := TextInput {
+        x: 10px; width: 87px; y: 0; height: parent.height;
+        color: #f0f0f1; font-size: 14px; single-line: true;
+        text <=> root.hex; vertical-alignment: center;
+        edited => { root.edited(self.text); }
+    }
+    Rectangle { width: 1px; height: 21px; x: 96px; background: #ffffff1c; }
+    Rectangle {
+        x: 106px; width: 19px; height: 19px;
+        background: root.accent; border-radius: 4px;
+        border-width: 1px; border-color: #ffffff21;
+    }
+    Path {
+        x: 134px; y: 15px; width: 10px; height: 5px;
+        stroke: #c3c4c7; stroke-width: 1.5px; commands: "M0 0 L5 5 L10 0";
+    }
+    TouchArea {
+        x: 98px; width: 58px; mouse-cursor: pointer;
+        clicked => { palette.show(); }
+    }
+    palette := PopupWindow {
+        x: root.arabic ? 0 : root.width - self.width; y: root.height + 5px;
+        width: 244px; height: 54px;
+        Rectangle {
+            background: #232323;
+            border-width: 1px; border-color: #45464b;
+            for shade[i] in [#ff7428, #ac90ff, #76adff, #65dfc1, #ffc857, #fb8fa9, #ebebf5]: Rectangle {
+                x: 15px + i * 32px; width: 22px; height: 22px;
+                border-radius: 4px; background: shade;
+                if root.accent == shade || select.has-hover: Rectangle {
+                    x: -3px; y: -3px; width: 28px; height: 28px;
+                    border-radius: 6px; border-color: #eeeeef; border-width: 1px;
+                }
+                select := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.choose(shade); palette.close(); }
+                }
+            }
+        }
+    }
+}
+
+export component ShapePicker inherits Rectangle {
+    in property <bool> arabic;
+    in-out property <bool> notch;
+    callback updated;
+    width: 238px; height: 35px;
+    background: #141414; border-color: #333; border-width: 1px; border-radius: 7px;
+    for name[i] in [root.arabic ? "عائمة" : "Floating", root.arabic ? "ملتصقة" : "Notch"]: Rectangle {
+        property <bool> active: root.notch == (i == 1);
+        width: (parent.width - 6px) / 2; height: parent.height - 6px;
+        x: 3px + (root.arabic ? 1 - i : i)*self.width;
+        border-radius: 5px;
+        background: active ? #303030 : hit.has-hover ? #212121 : transparent;
+        Path {
+            x: root.arabic ? parent.width - 35px : 16px;
+            y: (parent.height - self.height)/2;
+            width: 18px; height: 12px;
+            stroke: active ? #f5f5f5 : #a4a4a4; stroke-width: 1.4px;
+            commands: i==0 ? "M0 0H20 M6 5 H14 A3 3 0 0 1 14 11 H6 A3 3 0 0 1 6 5Z"
+                : "M0 0H20 M3 0Q5 0 5 2V4Q5 7 8 7H12Q15 7 15 4V2Q15 0 17 0 M3 12H17";
+        }
+        Text {
+            x: root.arabic ? 0px : 27px; width: parent.width - 27px;
+            vertical-alignment: center; horizontal-alignment: center;
+            text: name; font-size: 13px; font-weight: 500;
+            color: active ? #f5f5f5 : #aaa;
+        }
+        hit := TouchArea {
+            accessible-role: button; accessible-label: name;
+            mouse-cursor: pointer;
+            clicked => { root.notch = i == 1; root.updated(); }
+        }
+    }
+}
+
+export component AssistantPicker inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in-out property <Assistant> selected;
+    callback updated;
+
+    background: transparent;
+    for option[i] in [
+        { kind: Assistant.mark, label: root.arabic ? "الميم" : "Mark" },
+        { kind: Assistant.eyes, label: root.arabic ? "عيون" : "Eyes" },
+        { kind: Assistant.pulse, label: root.arabic ? "نبض" : "Pulse" },
+        { kind: Assistant.hidden, label: root.arabic ? "إخفاء" : "Hide" }
+    ]: Rectangle {
+        property <bool> active: root.selected == option.kind;
+        y: 0; x: (root.arabic ? 3-i : i) * (self.width + 8px);
+        width: (parent.width - 24px) / 4; height: 57px; border-radius: 6px;
+        border-color: active ? root.accent : pick.has-hover ? #67686c : #363636;
+        border-width: 1px;
+        background: active ? root.accent.with-alpha(0.09) : pick.has-hover ? #292929 : #1c1c1c;
+        if option.kind != Assistant.hidden: Companion {
+            y: 8px; u: 0.68px; style: option.kind;
+            accent: active ? root.accent : #b8b9bf;
+        }
+        if option.kind == Assistant.hidden: Path {
+            width: 16px; height: 16px; y: 9px; x: (parent.width - self.width)/2;
+            stroke: active ? root.accent : #b8b9bf; stroke-width: 1.45px;
+            commands: "M2 9 A7 7 0 1 0 16 9 A7 7 0 1 0 2 9 M4 4 L14 14";
+        }
+        Text {
+            y: 28px; width: parent.width; height: 24px;
+            text: option.label; color: active ? white : #c0c1c6;
+            font-size: 13px; horizontal-alignment: center; vertical-alignment: center;
+        }
+        pick := TouchArea {
+            accessible-role: button;
+            accessible-label: option.label;
+            mouse-cursor: pointer;
+            clicked => { root.selected = option.kind; root.updated(); }
+        }
+    }
+}
+
+export component MotionToggle inherits Rectangle {
+    in-out property <bool> motion;
+    in property <bool> disabled;
+    in property <color> accent;
+    callback updated;
+    width: 38px; height: 22px; border-radius: 11px;
+    background: root.motion && !root.disabled ? root.accent : #454545;
+    Rectangle {
+        x: root.motion && !root.disabled ? 19px : 3px;
+        width: 16px; height: 16px; border-radius: 8px;
+        background: #ffffff;
+        animate x {duration: 120ms; easing: ease-out;}
+    }
+    TouchArea {
+        enabled: !root.disabled;
+        mouse-cursor: pointer;
+        clicked => { root.motion = !root.motion; root.updated(); }
+    }
+}
