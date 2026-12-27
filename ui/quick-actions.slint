@@ -1,0 +1,40 @@
+export component QuickActions inherits Rectangle {
+    in property <length> u;
+    in property <[int]> actions;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <color> accent;
+    in property <string> time;
+    in property <int> count;
+    in property <bool> running;
+    callback navigate(int);
+    for id[i] in root.actions: Rectangle {
+        private property <length> gap: 6*root.u;
+        private property <color> ink: id == 0 && root.running ? root.accent : root.light ? #131317 : #fdfdfd;
+        width: (parent.width - (root.actions.length - 1)*gap) / max(1,root.actions.length);
+        height: parent.height;
+        x: (root.arabic ? root.actions.length - 1 - i : i)*(self.width + gap);
+        border-radius: self.height/2;
+        background: hit.pressed ? root.accent.with-alpha(0.2) : root.light ?
+            (hit.has-hover ? #d2d2d4 : #e4e4e7) : (hit.has-hover ? #303035 : #1d1d1f);
+        Path {
+            x: (parent.width - label.preferred-width - 15*root.u)/2;
+            width: 11*root.u; height: self.width;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke-width: 1.1*root.u; stroke: parent.ink; stroke-line-cap: round;
+            commands: id == 0 ? "M20.5 13.5A8.5 8.5 0 1 1 3.5 13.5 8.5 8.5 0 1 1 20.5 13.5ZM10 2H14M12 2V5M18 7L20 5M12 13L15 10" :
+                id == 1 ? "M21 10A9 9 0 1 1 3 10 9 9 0 1 1 21 10ZM16 10A4 4 0 1 1 8 10 4 4 0 1 1 16 10ZM12 19V22H7 M12 22H17" :
+                "M2 13L6 5Q6.5 4 8 4H16Q17.5 4 18 5L22 13V18Q22 20 20 20H4Q2 20 2 18Z M2 13H8L10 16H14L16 13H22";
+        }
+        label := Text {
+            x: (parent.width - self.preferred-width + 15*root.u)/2; width: self.preferred-width;
+            text: id == 0 ? root.time : id == 1 ? (root.arabic ? "المرآة" : "Mirror") : root.count;
+            color: parent.ink; font-weight: 600; font-size: 11*root.u; vertical-alignment: center;
+        }
+        hit := TouchArea {
+            mouse-cursor: pointer; accessible-role: button;
+            accessible-label: id == 2 ? (root.arabic ? "الوارد" : "Inbox") : label.text;
+            clicked => {root.navigate(id == 0 ? 10 : id == 1 ? 6 : 2);}
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import { QuickActions } from "quick-actions.slint";
 import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
@@ -316,9 +317,20 @@ export component Island inherits Window {
                     }
                 }
                 private property <[int]> cards: [0,1];
-                private property <[int]> actions: [];
+                private property <[int]> actions: [0,1,2];
                 private property <bool> sidebar: root.page == 0 && (cards.length > 0 || actions.length > 0);
                 private property <length> side-width: 205*root.unit;
+                if pane.sidebar && pane.actions.length > 0 && !root.hovering-file: QuickActions {
+                    width: pane.side-width; height: 24*root.unit;
+                    x: parent.width - self.width; y: parent.height - self.height;
+                    u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
+                    actions: pane.actions; time: root.timer-text; running: root.timing;
+                    count: root.activity.count;
+                    navigate(id) => {
+                        if id == 10 && !root.timing { root.countdown(25); }
+                        else {root.navigate(id);}
+                    }
+                }
                 if pane.sidebar && !root.hovering-file: HomeCards {
                     x: parent.width - self.width; y: 0; width: pane.side-width;
                     height: parent.height - (pane.actions.length > 0 ? 31*root.unit : 0px);
