@@ -10,13 +10,87 @@ use std::cell::Cell;
 #[serde(default)]
 pub struct Visibility {
     pub hide_fullscreen: bool,
+    pub games: Policy,
+    pub video: Policy,
+    pub game_apps: String,
+    pub video_apps: String,
 }
 
 impl Default for Visibility {
     fn default() -> Self {
         Self {
             hide_fullscreen: true,
+            games: Policy::Default,
+            video: Policy::Default,
+            game_apps: String::new(),
+            video_apps: String::new(),
         }
+    }
+}
+
+/// Per-category behavior applies only to fullscreen apps. Unknown executables
+/// and protected processes always follow the general fullscreen preference.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Policy {
+    #[default]
+    Default,
+    Hide,
+    Show,
+}
+
+impl Policy {
+    fn from_index(index: i32) -> Self {
+        match index {
+            1 => Self::Hide,
+            2 => Self::Show,
+            _ => Self::Default,
+        }
+    }
+
+    fn hides(self, default: bool) -> bool {
+        match self {
+            Self::Default => default,
+            Self::Hide => true,
+            Self::Show => false,
+        }
+    }
+}
+
+impl Visibility {
+    fn needs_name(&self) -> bool {
+        [self.games, self.video]
+            .iter()
+            .any(|rule| rule.hides(self.hide_fullscreen) != self.hide_fullscreen)
+    }
+
+    #[cfg(any(windows, test))]
+    pub fn hides_fullscreen(&self, executable: Option<&str>) -> bool {
+        let Some(name) = executable.filter(|name| !name.is_empty()) else {
+            return self.hide_fullscreen;
+        };
+        // User entries take precedence over built-ins. A duplicate in both
+        // user lists is a game. No titles, URLs or playback state are read.
+        let matches = |list: &str| {
+            list.split([',', ';', '،'])
+                .any(|item| item.trim().eq_ignore_ascii_case(name))
+        };
+        let rule = if matches(&self.game_apps) {
+            self.games
+        } else if matches(&self.video_apps) {
+            self.video
+        } else if matches(
+            "cs2.exe,dota2.exe,FortniteClient-Win64-Shipping.exe,League of Legends.exe,VALORANT-Win64-Shipping.exe,RobloxPlayerBeta.exe,Minecraft.Windows.exe",
+        ) {
+            self.games
+        } else if matches(
+            "vlc.exe,mpv.exe,mpvnet.exe,mpc-hc.exe,mpc-hc64.exe,mpc-be.exe,mpc-be64.exe,PotPlayerMini64.exe,wmplayer.exe,Video.UI.exe",
+        ) {
+            self.video
+        } else {
+            Policy::Default
+        };
+        rule.hides(self.hide_fullscreen)
     }
 }
 
@@ -24,6 +98,10 @@ impl From<&Visibility> for VisibilityOptions {
     fn from(value: &Visibility) -> Self {
         Self {
             hide_fullscreen: value.hide_fullscreen,
+            games: value.games as i32,
+            video: value.video as i32,
+            game_apps: value.game_apps.as_str().into(),
+            video_apps: value.video_apps.as_str().into(),
         }
     }
 }
@@ -32,6 +110,10 @@ impl From<VisibilityOptions> for Visibility {
     fn from(value: VisibilityOptions) -> Self {
         Self {
             hide_fullscreen: value.hide_fullscreen,
+            games: Policy::from_index(value.games),
+            video: Policy::from_index(value.video),
+            game_apps: value.game_apps.to_string(),
+            video_apps: value.video_apps.to_string(),
         }
     }
 }
@@ -85,8 +167,8 @@ impl Controller {
     }
 
     pub fn poll(&self, settings: &Visibility) -> State {
-        let fullscreen = if settings.hide_fullscreen {
-            native::foreground(self.dashboard_pid.get())
+        let fullscreen = if settings.hide_fullscreen || settings.needs_name() {
+            native::foreground(self.dashboard_pid.get(), settings)
         } else {
             None
         };
@@ -96,17 +178,20 @@ impl Controller {
 
 #[cfg(not(windows))]
 mod native {
-    pub(super) fn foreground(_: Option<u32>) -> Option<super::Bounds> {
+    pub(super) fn foreground(_: Option<u32>, _: &super::Visibility) -> Option<super::Bounds> {
         None
     }
 }
 
 #[cfg(windows)]
 mod native {
-    use super::Bounds;
+    use super::{Bounds, Visibility};
     use windows_sys::Win32::{
-        Foundation::RECT,
+        Foundation::{CloseHandle, RECT},
         Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow},
+        System::Threading::{
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+        },
         UI::WindowsAndMessaging::{
             GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowInfo,
             GetWindowThreadProcessId, IsIconic, IsWindowVisible, WINDOWINFO,
@@ -124,7 +209,31 @@ mod native {
         }
     }
 
-    pub(super) fn foreground(dashboard_pid: Option<u32>) -> Option<Bounds> {
+    // Ask only for the active fullscreen app's basename, and only when a
+    // category can change the outcome. Keep neither a process list nor a log.
+    fn basename(pid: u32) -> Option<String> {
+        let mut path = [0u16; 1024];
+        let mut len = path.len() as u32;
+        // SAFETY: The limited query handle is checked and closed exactly once.
+        // Windows writes at most len UTF-16 units to the supplied array.
+        unsafe {
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if handle.is_null() {
+                return None;
+            }
+            let ok = QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut len);
+            CloseHandle(handle);
+            if ok == 0 {
+                return None;
+            }
+        }
+        let name = path[..len as usize]
+            .rsplit(|&unit| unit == b'\\' as u16)
+            .next()?;
+        String::from_utf16(name).ok()
+    }
+
+    pub(super) fn foreground(dashboard_pid: Option<u32>, settings: &Visibility) -> Option<Bounds> {
         // SAFETY: The window/monitor handles are borrowed from Windows. All
         // output buffers are local, sized as advertised, and checked on failure.
         unsafe {
@@ -182,7 +291,12 @@ mod native {
             {
                 return None;
             }
-            Some(bounds)
+            let name = if settings.needs_name() {
+                basename(pid)
+            } else {
+                None
+            };
+            settings.hides_fullscreen(name.as_deref()).then_some(bounds)
         }
     }
 }
@@ -233,5 +347,38 @@ mod tests {
         let settings: Visibility = serde_json::from_str("{}").unwrap();
         assert!(settings.hide_fullscreen);
         assert_eq!(settings, VisibilityOptions::from(&settings).into());
+    }
+
+    #[test]
+    fn explicit_names_override_builtins_but_never_match_substrings() {
+        let settings = Visibility {
+            games: Policy::Show,
+            video: Policy::Hide,
+            game_apps: " MY Game.exe،vlc.EXE; Another.exe ".into(),
+            video_apps: "cs2.exe,Another.exe".into(),
+            ..Default::default()
+        };
+        for name in ["my game.exe", "VLC.exe", "Another.exe", "DOTA2.exe"] {
+            assert!(!settings.hides_fullscreen(Some(name)));
+        }
+        for name in ["my game.exe.bak", "CS2.exe", "chrome.exe", ""] {
+            assert!(settings.hides_fullscreen(Some(name)));
+        }
+        assert_eq!(settings, VisibilityOptions::from(&settings).into());
+    }
+
+    #[test]
+    fn category_can_hide_when_fullscreen_normally_shows() {
+        let mut settings = Visibility {
+            hide_fullscreen: false,
+            ..Default::default()
+        };
+        assert!(!settings.needs_name());
+        settings.video = Policy::Hide;
+        assert!(settings.needs_name());
+        assert!(settings.hides_fullscreen(Some("mpv.exe")));
+        assert!(!settings.hides_fullscreen(Some("cs2.exe")));
+        assert!(!settings.hides_fullscreen(None));
+        assert_eq!(Policy::from_index(42), Policy::Default);
     }
 }

@@ -2,6 +2,34 @@ import { Choice, Label, SettingRow } from "controls.slint";
 
 export struct VisibilityOptions {
     hide-fullscreen: bool,
+    games: int,
+    video: int,
+    game-apps: string,
+    video-apps: string,
+}
+
+component Executables inherits Rectangle {
+    in property <color> accent;
+    in property <string> hint;
+    in property <string> description;
+    in-out property <string> names;
+    callback updated();
+
+    height: 35px;
+    background: #1b1b1b; border-radius: 6px; border-width: 1px;
+    border-color: entry.has-focus ? root.accent : #383838;
+    if root.names == "" && !entry.has-focus: Label {
+        x: 10px; width: parent.width - 20px;
+        text: root.hint; color: #929292; font-size: 13px;
+    }
+    entry := TextInput {
+        x: 10px; width: parent.width - 20px;
+        height: parent.height; single-line: true;
+        accessible-label: root.description;
+        vertical-alignment: center; color: #ededed; font-size: 13px;
+        text <=> root.names;
+        edited => { root.updated(); }
+    }
 }
 
 export component VisibilitySettings inherits Rectangle {
@@ -28,11 +56,61 @@ export component VisibilitySettings inherits Rectangle {
         }
     }
 
+    private property <[string]> policies: arabic
+        ? ["تلقائي", "إخفاء", "إظهار"] : ["Default", "Hide", "Show"];
+
+    SettingRow {
+        y: root.step; height: root.step;
+        arabic: root.arabic;
+        label: root.arabic ? "الألعاب بملء الشاشة" : "Fullscreen games";
+        hint: root.arabic ? "مثل CS2 وDota 2." : "Includes CS2 and Dota 2.";
+        Choice {
+            width: 100%; options: root.policies;
+            selected: root.options.games;
+            choose(i) => { root.options.games = i; root.updated(); }
+        }
+    }
+    game-row := SettingRow {
+        y: 2 * root.step; height: root.step;
+        arabic: root.arabic;
+        label: root.arabic ? "ألعاب إضافية" : "Custom games";
+        hint: root.arabic ? "افصل أسماء الملفات بفاصلة." : "Separate .exe names with commas.";
+        Executables {
+            width: 100%; accent: root.accent;
+            description: game-row.label; hint: "game.exe, racing.exe";
+            names <=> root.options.game-apps;
+            updated => { root.updated(); }
+        }
+    }
+    SettingRow {
+        y: 3 * root.step; height: root.step;
+        arabic: root.arabic;
+        label: root.arabic ? "الفيديو بملء الشاشة" : "Fullscreen video apps";
+        hint: root.arabic ? "مثل VLC وmpv." : "Includes VLC and mpv.";
+        Choice {
+            width: 100%; options: root.policies;
+            selected: root.options.video;
+            choose(i) => { root.options.video = i; root.updated(); }
+        }
+    }
+    video-row := SettingRow {
+        y: 4 * root.step; height: root.step;
+        arabic: root.arabic;
+        label: root.arabic ? "مشغّلات إضافية" : "Custom video apps";
+        hint: root.arabic ? "افصل أسماء الملفات بفاصلة." : "Separate .exe names with commas.";
+        Executables {
+            width: 100%; accent: root.accent;
+            description: video-row.label; hint: "player.exe, cinema.exe";
+            names <=> root.options.video-apps;
+            updated => { root.updated(); }
+        }
+    }
+
     Label {
         y: 6 * root.step; height: 40px; width: 100%;
         arabic: root.arabic; wrap: word-wrap;
         font-size: 12px; color: #a1a1a1;
-        text: root.arabic ? "يتوفّر اكتشاف ملء الشاشة على ويندوز فقط."
-            : "Fullscreen detection is available on Windows only.";
+        text: root.arabic ? "على ويندوز فقط. يعتمد التصنيف على اسم التطبيق، وليس على محتوى الفيديو."
+            : "Windows only. Rules use app names and cannot detect video playback.";
     }
 }
