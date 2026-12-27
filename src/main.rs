@@ -12,6 +12,7 @@ mod activity;
 mod appearance;
 mod behavior;
 mod dashboard;
+mod drop_input;
 mod feed;
 mod instance;
 mod placement;
@@ -134,7 +135,17 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let weak = ui.as_weak();
+    let drop_target = ui.as_weak();
+    let on_drop = move |event| {
+        if let Some(ui) = drop_target.upgrade() {
+            feed.receive(&ui, event);
+        }
+    };
+    #[cfg(not(windows))]
+    let drops = drop_input::FileDrops::new(on_drop);
     ui.window().on_winit_window_event(move |_, event| {
+        #[cfg(not(windows))]
+        drops.handle(event);
         let Some(ui) = weak.upgrade() else {
             return EventResult::Propagate;
         };
@@ -142,16 +153,6 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::Focused(focused) => controller.focus(*focused),
             WindowEvent::CursorEntered { .. } => controller.hover(true),
             WindowEvent::CursorLeft { .. } => controller.hover(false),
-            WindowEvent::DroppedFile(path) => {
-                if let Some(name) = path.file_name() {
-                    let title = if ui.get_arabic() { "ملف" } else { "File" };
-                    feed.preview(&ui, title, name.to_string_lossy());
-                } else {
-                    feed.hover(&ui, false);
-                }
-            }
-            WindowEvent::HoveredFile(_) => feed.hover(&ui, true),
-            WindowEvent::HoveredFileCancelled => feed.hover(&ui, false),
             WindowEvent::ScaleFactorChanged { .. } => {
                 let weak = ui.as_weak();
                 slint::Timer::single_shot(Duration::ZERO, move || {
@@ -190,12 +191,22 @@ fn run_island() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let weak = ui.as_weak();
+    #[cfg(windows)]
+    let registration = Rc::new(RefCell::new(None));
+    #[cfg(windows)]
+    let active_drop = registration.clone();
     slint::spawn_local(async move {
         if let Some(ui) = weak.upgrade()
             && let Ok(_window) = ui.window().winit_window().await
         {
             #[cfg(windows)]
-            placement::install_borderless_frame(&_window);
+            {
+                placement::install_borderless_frame(&_window);
+                match drop_input::install(&_window, on_drop) {
+                    Ok(handle) => *active_drop.borrow_mut() = Some(handle),
+                    Err(error) => ui.set_filename(error.to_string().into()),
+                }
+            }
             appearance::apply_backdrop(&_window, ui.get_appearance().blur);
             placement::place(&ui);
         }
@@ -218,7 +229,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             let attrs = {
                 use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
-                attrs.with_skip_taskbar(true).with_undecorated_shadow(false)
+                attrs
+                    .with_drag_and_drop(false)
+                    .with_skip_taskbar(true)
+                    .with_undecorated_shadow(false)
             };
             attrs
                 .with_decorations(false)

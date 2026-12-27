@@ -115,7 +115,23 @@ impl Feed {
         self.sync(ui);
     }
 
-    pub fn preview(&self, ui: &Island, title: &str, detail: impl Into<String>) {
+    pub fn receive(&self, ui: &Island, event: crate::drop_input::Event) {
+        use crate::drop_input::{Batch, Event};
+        let ar = ui.get_arabic();
+        match event {
+            Event::Hover => self.hover(ui, true),
+            Event::Cancel => self.hover(ui, false),
+            Event::Dropped(Batch::Files(paths)) => {
+                let title = if ar { "ملف" } else { "File" };
+                self.hover(ui, false);
+                for name in paths.iter().filter_map(|path| path.file_name()).take(100) {
+                    self.preview(ui, title, name.to_string_lossy());
+                }
+            }
+        }
+    }
+
+    fn preview(&self, ui: &Island, title: &str, detail: impl Into<String>) {
         let id = self.last_id.get() + 1;
         self.last_id.set(id);
         self.queue
