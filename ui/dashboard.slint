@@ -1,3 +1,4 @@
+import { NotificationOptions, NotificationSettings } from "notifications.slint";
 import { LayoutEditor, IslandLayoutView } from "island-layout.slint";
 import { HotkeySettings, HotkeyOptions } from "hotkeys.slint";
 import { VisibilityOptions, VisibilitySettings } from "visibility.slint";
@@ -51,6 +52,8 @@ export component Dashboard inherits Window {
     in property <bool> startup-available;
     in property <bool> startup-failed;
     callback change-startup(bool);
+    in-out property <NotificationOptions> notifications;
+    callback test-notification;
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -92,6 +95,7 @@ export component Dashboard inherits Window {
         page == Page.displays ? (arabic ? "الشاشات" : "Displays") :
         page == Page.visibility ? (arabic ? "الظهور" : "Visibility") :
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
+        page == Page.notifications ? (arabic ? "الإشعارات" : "Notifications") :
         page == Page.settings ? (arabic ? "الإعدادات" : "Settings") :
         (arabic ? "حول مرقبة" : "About Marqaba");
     private property <string> shape-name: notch ? (arabic ? "ملتصقة" : "Notch") : (arabic ? "عائمة" : "Floating");
@@ -286,6 +290,13 @@ export component Dashboard inherits Window {
                 arabic: root.arabic; accent:root.accent;
                 options:root.hotkeys; error:root.hotkey-error;
                 edit(index,text) => { root.edit-hotkey(index,text); }
+            }
+            if root.page == Page.notifications: NotificationSettings {
+                width: rows.width; height: rows.height;
+                arabic: root.arabic; accent: root.accent;
+                options <=> root.notifications;
+                updated => { root.updated(); }
+                test-notification => { root.test-notification(); }
             }
             if root.page == Page.settings: Rectangle {
                 lang := SettingRow {

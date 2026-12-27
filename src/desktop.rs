@@ -9,6 +9,7 @@ use std::{
 pub enum Command {
     Ready,
     AgendaChanged,
+    TestNotification,
     AssistantSettings,
     Shortcut(crate::hotkeys::Action),
     Pause(i32),
@@ -74,6 +75,11 @@ impl Desktop {
             Command::AgendaChanged => {
                 for host in &self.hosts {
                     crate::agenda::reload(&host.ui);
+                }
+            }
+            Command::TestNotification => {
+                if let Some(host) = self.hosts.iter().find(|h| !h.hidden) {
+                    crate::notifications::notify(&host.ui, crate::notifications::Event::Test);
                 }
             }
             Command::Ready => self.refresh(false),

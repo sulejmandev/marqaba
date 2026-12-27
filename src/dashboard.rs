@@ -47,6 +47,10 @@ impl Panel {
         writeln!(input)?;
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if line == "test-notification" {
+                    let _ = tx.send_blocking(desktop::Command::TestNotification);
+                    continue;
+                }
                 if let Some(minutes) = line
                     .strip_prefix("pause ")
                     .and_then(|s| s.parse::<i32>().ok())
@@ -71,6 +75,7 @@ impl Panel {
 }
 
 fn populate(ui: &Dashboard, value: &Settings) {
+    ui.set_notifications((&value.notifications).into());
     ui.set_island_layout((&value.island_layout).into());
     ui.set_hotkeys((&value.hotkeys).into());
     ui.set_visibility((&value.visibility).into());
@@ -152,6 +157,7 @@ impl Editor {
             layout.apply(settings);
         }
         settings.displays.mode = ui.get_display_mode().into();
+        settings.notifications = ui.get_notifications().into();
         settings.island_layout = ui.get_island_layout().into();
         settings.hotkeys = ui.get_hotkeys().into();
         settings.visibility = ui.get_visibility().into();
@@ -239,6 +245,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let ui = weak.unwrap();
         next.borrow_mut().refresh(&ui, true);
         ui.invoke_updated();
+    });
+    ui.on_test_notification(|| {
+        let _ = writeln!(io::stdout().lock(), "test-notification");
     });
     ui.on_pause(|minutes| {
         let _ = writeln!(io::stdout().lock(), "pause {minutes}");

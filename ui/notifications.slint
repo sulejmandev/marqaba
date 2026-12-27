@@ -1,0 +1,131 @@
+import { Label, MotionToggle, SettingRow } from "controls.slint";
+
+import { NotificationOptions } from "notification-options.slint";
+export { NotificationOptions }
+
+component NotificationRow inherits SettingRow {
+    in property <color> accent;
+    in-out property <bool> checked;
+    in property <string> button-label;
+    private property <bool> is-switch: button-label == "";
+    callback activated();
+
+    accessible-role: checkbox;
+    accessible-label: root.is-switch ? root.label : root.button-label;
+    accessible-enabled: !root.disabled;
+    accessible-checkable: root.is-switch;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.trigger(); }
+    forward-focus: keys;
+
+    function trigger() {
+        if !root.disabled {
+            if root.is-switch { root.checked = !root.checked; }
+            root.activated();
+        }
+    }
+
+    keys := FocusScope {
+        enabled: !root.disabled;
+        width: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                root.trigger();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: root.arabic ? root.control-width - self.width : 0;
+        width: root.is-switch ? 48px : 160px;
+        height: 34px;
+        border-radius: root.is-switch ? 17px : 6px;
+        border-width: 1px;
+        border-color: keys.has-focus ? root.accent : root.is-switch ? transparent
+            : hit.has-hover && hit.enabled ? #505050 : #383838;
+        background: root.is-switch ? transparent : hit.pressed ? #373737
+            : hit.has-hover && hit.enabled ? #2b2b2b : #232323;
+        if root.is-switch: MotionToggle {
+            accent: root.accent;
+            disabled: root.disabled;
+            motion <=> root.checked;
+            updated => { root.activated(); }
+        }
+        if !root.is-switch: Label {
+            text: root.button-label; horizontal-alignment: center;
+            font-size: 13px; font-weight: 550;
+        }
+        hit := TouchArea {
+            visible: !root.is-switch;
+            enabled: !root.disabled && !root.is-switch;
+            mouse-cursor: pointer;
+            clicked => { root.trigger(); }
+        }
+    }
+}
+
+export component NotificationSettings inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in-out property <NotificationOptions> options;
+    callback updated();
+    callback test-notification();
+
+    min-width: 610px;
+    min-height: 444px;
+    background: transparent;
+    private property <length> step: min(92px, self.height / 5);
+
+    NotificationRow {
+        y: 0; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "إشعارات الجزيرة" : "Island notifications";
+        hint: root.arabic ? "إظهار تنبيهات قصيرة في الجزيرة." : "Show brief alerts in the island.";
+        checked <=> root.options.enabled;
+        activated => { root.updated(); }
+    }
+    NotificationRow {
+        y: root.step; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "صوت التنبيه" : "Notification sound";
+        hint: root.options.sound-available
+            ? (root.arabic ? "استخدام نغمة النظام الافتراضية." : "Play the default system chime.")
+            : (root.arabic ? "متاح على ويندوز فقط." : "Available on Windows only.");
+        disabled: !root.options.enabled || !root.options.sound-available;
+        checked <=> root.options.sound;
+        activated => { root.updated(); }
+    }
+    NotificationRow {
+        y: 2 * root.step; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "انتهاء المؤقّت" : "Timer completed";
+        hint: root.arabic ? "عند وصول العدّ التنازلي إلى الصفر." : "When the countdown reaches zero.";
+        disabled: !root.options.enabled;
+        checked <=> root.options.timer-completed;
+        activated => { root.updated(); }
+    }
+    NotificationRow {
+        y: 3 * root.step; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "استلام العناصر" : "Items received";
+        hint: root.arabic ? "عند إفلات عناصر في الجزيرة." : "When you drop items on the island.";
+        disabled: !root.options.enabled;
+        checked <=> root.options.items-received;
+        activated => { root.updated(); }
+    }
+    NotificationRow {
+        y: 4 * root.step; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "معاينة" : "Preview";
+        accessible-role: button;
+        hint: !root.options.enabled
+            ? (root.arabic ? "فعّل الإشعارات لتجربتها." : "Enable notifications to try one.")
+            : root.options.sound && root.options.sound-available
+                ? (root.arabic ? "سيظهر إشعار مع صوت." : "Show a notice with sound.")
+                : (root.arabic ? "سيظهر إشعار صامت." : "Show a silent notice.");
+        disabled: !root.options.enabled;
+        button-label: root.arabic ? "تجربة الإشعار" : "Test notification";
+        activated => { root.test-notification(); }
+    }
+}

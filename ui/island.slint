@@ -1,3 +1,4 @@
+import { NotificationOptions } from "notification-options.slint";
 import { IslandLayoutView } from "island-layout.slint";
 import { QuickActions } from "quick-actions.slint";
 import { HomeCards } from "home-cards.slint";
@@ -257,6 +258,9 @@ export component Island inherits Window {
     callback settings;
     callback assistant-settings;
     callback exit-app;
+    in property <NotificationOptions> notifications;
+    in property <int> notice-id;
+    in property <string> notice;
 
     title: "Marqaba";
     icon: @image-url("../assets/marqaba.png");
@@ -274,7 +278,7 @@ export component Island inherits Window {
         highlight: root.hovering-file; accent: root.accent;
         max-body-width: root.max-body-width;
         bar := IslandBar {
-            visible: root.progress < 0.8; opacity: max(0, 1 - root.progress * 1.7);
+            visible: root.progress < 0.8 && root.notice == ""; opacity: max(0, 1 - root.progress * 1.7);
             activity: root.activity; light: surface.light;
             y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
             accent: root.accent; assistant: root.assistant; motion: root.motion;
@@ -549,6 +553,18 @@ export component Island inherits Window {
                         activate => {root.countdown(0);}
                     }
                 }
+            }
+        }
+        if root.notice != "": Rectangle {
+            width: (root.expanded ? 109 : 165)*root.unit;
+            height: 28*root.unit; border-radius: self.height/2;
+            y: root.expanded ? 7*root.unit : (surface.compact-height - self.height)/2;
+            background: surface.light ? #fff : #19191b;
+            border-color: root.accent.with-alpha(0.55); border-width: 1px;
+            Text {
+                text: root.notice; font-size: 12*root.unit; font-weight: 600;
+                color: surface.light ? #19191b : #fff;
+                vertical-alignment: center; horizontal-alignment: center;
             }
         }
     }

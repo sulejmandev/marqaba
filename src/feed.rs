@@ -95,6 +95,7 @@ impl Feed {
         let item = if left == 0 {
             self.countdown.stop();
             ui.set_timing(false);
+            crate::notifications::notify(ui, crate::notifications::Event::Timer);
             let label = if ui.get_arabic() {
                 "انتهى الوقت"
             } else {
@@ -148,6 +149,7 @@ impl Feed {
                 }
             }
         }
+        crate::notifications::notify(ui, crate::notifications::Event::Drop);
         ui.set_page(2);
         // Publish the entire drop before updating the shell. An intermediate
         // cancelled hover would briefly collapse it and restart the animation.

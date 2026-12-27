@@ -7,6 +7,7 @@ use std::{fs, io, path::PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    pub notifications: crate::notifications::Notifications,
     pub island_layout: crate::island_layout::IslandLayout,
     pub hotkeys: crate::hotkeys::Hotkeys,
     pub visibility: crate::visibility::Visibility,
@@ -28,6 +29,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            notifications: Default::default(),
             island_layout: Default::default(),
             hotkeys: Default::default(),
             visibility: Default::default(),

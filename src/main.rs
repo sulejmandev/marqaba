@@ -9,6 +9,7 @@ slint::slint! {
     export { BehaviorOptions } from "ui/behavior-options.slint";
     export { VisibilityOptions } from "ui/visibility.slint";
     export { HotkeyOptions } from "ui/hotkeys.slint";
+    export { NotificationOptions } from "ui/notifications.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -24,6 +25,7 @@ mod hotkeys;
 mod instance;
 mod island_layout;
 mod media;
+mod notifications;
 mod placement;
 mod power;
 mod settings;
@@ -54,6 +56,10 @@ fn clock() -> slint::SharedString {
 }
 
 fn configure(ui: &Island, settings: &Settings) {
+    ui.set_notifications((&settings.notifications).into());
+    if !settings.notifications.enabled {
+        ui.set_notice("".into());
+    }
     ui.set_island_layout((&settings.island_layout).into());
     ui.set_appearance((&settings.appearance).into());
     ui.set_u(settings.size as f32 / 100.0);
