@@ -221,7 +221,11 @@ impl Controller {
                     if let Some(controller) = weak.upgrade()
                         && controller.state.get().pending == Some(action)
                     {
-                        controller.update(|state| state.pending = None);
+                        // The one-shot timer has fired. Clear it directly before the
+                        // callback, which can synchronously change the expansion state.
+                        let mut state = controller.state.get();
+                        state.pending = None;
+                        controller.state.set(state);
                         controller.send(action);
                     }
                 });
