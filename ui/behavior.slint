@@ -90,4 +90,12 @@ export component BehaviorSettings inherits Rectangle {
         checked <=> root.options.pinned;
         updated => { root.updated(); }
     }
+    DurationRow {
+        y: 6 * root.step; height: root.step; arabic: root.arabic;
+        label: root.arabic ? "مدة حركة الفتح والإغلاق" : "Animation duration";
+        hint: root.arabic ? "اختر صفرًا لإيقاف الحركة." : "Set to zero for instant changes.";
+        accent: root.accent; maximum: 600;
+        milliseconds <=> root.options.animation-ms;
+        updated => { root.updated(); }
+    }
 }

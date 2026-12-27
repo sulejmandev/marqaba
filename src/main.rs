@@ -47,6 +47,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_notch(settings.notch);
     ui.set_position_index(settings.position);
     ui.set_monitor(settings.monitor as i32);
+    ui.set_animation_ms(settings.behavior.animation_ms);
     ui.invoke_configure_behavior(settings.behavior.into());
 }
 
@@ -57,14 +58,21 @@ fn apply(ui: &Island, settings: Settings) {
 
 fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
     ui.set_expanded(opening);
+    let duration = ui.get_animation_ms() as f32 / 1000.0;
     let start = ui.get_progress();
     let end = if opening { 1.0 } else { 0.0 };
+    if duration == 0.0 {
+        animation.stop();
+        ui.set_progress(end);
+        placement::place(ui);
+        return;
+    }
     let epoch = Instant::now();
     let weak = ui.as_weak();
     let active = Rc::downgrade(animation);
     animation.start(TimerMode::Repeated, Duration::from_millis(16), move || {
         let Some(ui) = weak.upgrade() else { return };
-        let t = (epoch.elapsed().as_secs_f32() / 0.21).min(1.0);
+        let t = (epoch.elapsed().as_secs_f32() / duration).min(1.0);
         let eased = 1.0 - (1.0 - t).powi(3);
         ui.set_progress(start + (end - start) * eased);
         placement::place(&ui);
