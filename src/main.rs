@@ -13,6 +13,7 @@ slint::slint! {
     export { ThemeEntry, ThemeList } from "ui/themes.slint";
     export { SearchResult } from "ui/search.slint";
     export { TaskItem } from "ui/tasks.slint";
+    export { DevItem } from "ui/developer.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -23,6 +24,7 @@ mod backup;
 mod behavior;
 mod dashboard;
 mod desktop;
+mod developer;
 mod displays;
 mod drop_input;
 mod feed;
@@ -150,6 +152,7 @@ impl Host {
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let ui = Island::new()?;
         audio::bind(&ui);
+        developer::bind(&ui);
         power::bind(&ui);
         #[cfg(windows)]
         {

@@ -1,0 +1,244 @@
+// Process rows have count > 0. Only inbox rows may have progress or expiry.
+export struct DevItem {
+    name: string,
+    kind: string,
+    state: string,
+    count: int,
+    percent: int,
+    expires: string,
+}
+
+component DevIcon inherits Path {
+    in property <string> kind;
+    in property <length> u;
+    width: 20 * u; height: self.width;
+    viewbox-width: 24; viewbox-height: 24;
+    stroke-width: 1.7 * u; stroke-line-cap: round; stroke-line-join: round;
+    commands: kind == "agent" ? "M12 3V7 M10 3H14 M6 7H18Q21 7 21 10V17Q21 20 18 20H6Q3 20 3 17V10Q3 7 6 7Z M9 12V15 M15 12V15" :
+        kind == "approval" ? "M12 2L21 6V11Q21 18 12 22Q3 18 3 11V6Z M8 12L11 15L16 9" :
+        kind == "build" ? "M12 2L21 7V17L12 22L3 17V7Z M3 7L12 12L21 7 M12 12V22 M8 5L17 10" :
+        kind == "deployment" ? "M12 16V3 M6 9L12 3L18 9 M3 15V20H21V15" :
+        kind == "project" ? "M3 5H10L13 8H21V20H3Z M3 11H21" :
+        "M3 4H21V20H3Z M7 9L10 12L7 15 M13 15H17";
+}
+
+export component DeveloperCard inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <[DevItem]> items;
+    width: 337 * u; height: 184 * u;
+    background: transparent;
+    private property <color> ink: light ? #15161d : #f8f8fa;
+    private property <color> muted: light ? #52545d : #b1b3bd;
+    private property <color> panel: light ? #12131a0b : #ffffff0e;
+    private property <color> hover: light ? #12131a17 : #ffffff1a;
+    private property <int> columns: self.width >= 560 * u && items.length > 1 ? 2 : 1;
+    private property <bool> help;
+    private property <int> selected: -1;
+    private property <string> identity;
+    private property <bool> details: selected >= 0 && selected < items.length
+        && items[selected].kind + items[selected].name == identity;
+    private property <bool> browsing: !help && !details;
+    changed items => { if !root.details { root.selected = -1; } }
+
+    pure function category(kind: string) -> string {
+        return kind == "agent" ? (arabic ? "وكيل برمجي" : "Agent") :
+            kind == "tool" ? (arabic ? "أداة تطوير" : "Developer tool") :
+            kind == "project" ? (arabic ? "مشروع" : "Project") :
+            kind == "build" ? (arabic ? "بناء" : "Build") :
+            kind == "approval" ? (arabic ? "موافقة" : "Approval") :
+            (arabic ? "نشر" : "Deployment");
+    }
+    pure function status(row: DevItem) -> string {
+        return row.count > 0 ? (arabic ? "مفتوح" : "Open") :
+            row.state == "failed" ? (arabic ? "فشل" : "Failed") :
+            row.state == "waiting" ? (arabic ? "بانتظار" : "Waiting") :
+            row.state == "succeeded" ? (arabic ? "نجح" : "Succeeded") :
+            (arabic ? "قيد التنفيذ" : "Running");
+    }
+    pure function tone(row: DevItem) -> color {
+        return row.state == "failed" ? (light ? #af2336 : #ff9298) :
+            row.state == "waiting" ? (light ? #905700 : #ffca70) :
+            row.count > 0 || row.state == "succeeded" ? (light ? #14754d : #70deb0) :
+            (light ? #225db2 : #92c5ff);
+    }
+
+    Text {
+        x: root.arabic ? 98 * root.u : 4 * root.u;
+        y: 0; width: parent.width - 102 * root.u; height: 29 * root.u;
+        horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        color: root.ink; font-size: 15 * root.u; font-weight: 650; overflow: elide;
+        text: root.help ? (root.arabic ? "ربط مشروع محلي" : "Connect a local project") :
+            root.details ? (root.arabic ? "تفاصيل النشاط" : "Activity details") :
+            (root.arabic ? "نشاط التطوير" : "Development") + "  ·  " + root.items.length;
+    }
+    Rectangle {
+        x: root.arabic ? 0 : parent.width - self.width; y: 0;
+        width: 90 * root.u; height: 28 * root.u; border-radius: self.height / 2;
+        background: action.has-hover ? root.hover : root.panel;
+        action-label := Text {
+            horizontal-alignment: center; vertical-alignment: center;
+            font-size: 12 * root.u; font-weight: 600; color: root.ink;
+            text: root.browsing ? (root.arabic ? "ربط مشروع" : "Connect") : (root.arabic ? "رجوع" : "Back");
+        }
+        action := TouchArea {
+            mouse-cursor: pointer; accessible-role: button; accessible-label: action-label.text;
+            clicked => { root.help = root.browsing; root.selected = -1; }
+        }
+    }
+
+    body := Rectangle {
+        x: 0; y: 35 * root.u; width: parent.width; height: parent.height - self.y;
+        private property <length> step: (self.height + 4 * root.u) / 3;
+        private property <bool> scrolling: root.items.length > 3 * root.columns;
+        list := Flickable {
+            visible: root.browsing && root.items.length > 0;
+            x: root.arabic && body.scrolling ? 6 * root.u : 0;
+            width: parent.width - (body.scrolling ? 6 : 0) * root.u;
+            height: parent.height;
+            content-width: self.width;
+            content-height: max(self.height, ceil(root.items.length / root.columns) * body.step - 4 * root.u);
+            for row[i] in root.items: Rectangle {
+                private property <bool> second: root.columns == 2 && mod(i, 2) == 1;
+                private property <color> tint: root.tone(row);
+                width: (list.width - (root.columns - 1) * 6 * root.u) / root.columns;
+                height: body.step - 4 * root.u;
+                x: self.second != root.arabic ? list.width - self.width : 0;
+                y: floor(i / root.columns) * body.step;
+                border-radius: 12 * root.u;
+                background: hit.has-hover ? root.hover : root.panel;
+                Rectangle {
+                    x: root.arabic ? parent.width - self.width - 8 * root.u : 8 * root.u;
+                    width: 31 * root.u; height: self.width; border-radius: 9 * root.u;
+                    background: root.accent.with-alpha(0.14);
+                    DevIcon { kind: row.kind; u: root.u; stroke: root.light ? root.accent.mix(black, 45%) : root.accent.mix(white, 27%); }
+                }
+                name := Text {
+                    x: (root.arabic ? 104 : 48) * root.u; y: 4 * root.u;
+                    width: parent.width - 152 * root.u; height: 21 * root.u;
+                    horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+                    text: row.name; color: root.ink; font-size: 13.5 * root.u; font-weight: 600; overflow: elide;
+                }
+                Text {
+                    x: name.x; y: 24 * root.u; width: name.width; height: 17 * root.u;
+                    horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+                    text: root.category(row.kind); color: root.muted; font-size: 11.5 * root.u; overflow: elide;
+                }
+                badge := Text {
+                    width: 82 * root.u; height: 21 * root.u;
+                    x: root.arabic ? 18 * root.u : parent.width - self.width - 18 * root.u;
+                    y: (row.percent >= 0 ? 7 : 13) * root.u;
+                    horizontal-alignment: center; vertical-alignment: center;
+                    text: row.percent >= 0 && row.state == "running" ? row.percent + "%" : root.status(row);
+                    color: parent.tint; font-weight: 600; font-size: 12 * root.u; overflow: elide;
+                }
+                if row.percent >= 0: Rectangle {
+                    x: badge.x + 9 * root.u; y: 32 * root.u; width: 64 * root.u; height: 3 * root.u;
+                    background: root.hover; border-radius: self.height / 2;
+                    Rectangle {
+                        x: root.arabic ? parent.width - self.width : 0;
+                        width: parent.width * row.percent / 100; height: parent.height;
+                        background: badge.color; border-radius: self.height / 2;
+                    }
+                }
+                Path {
+                    x: root.arabic ? 9 * root.u : parent.width - 15 * root.u;
+                    width: 5 * root.u; height: 9 * root.u;
+                    stroke-width: 1.5 * root.u; stroke: root.muted; stroke-line-cap: round;
+                    commands: root.arabic ? "M5 0L0 5L5 10" : "M0 0L5 5L0 10";
+                }
+                hit := TouchArea {
+                    mouse-cursor: pointer; accessible-role: button;
+                    accessible-label: name.text + " · " + root.category(row.kind) + " · " + badge.text;
+                    clicked => { root.identity = row.kind + row.name; root.selected = i; }
+                }
+            }
+        }
+        if root.browsing && body.scrolling: Rectangle {
+            x: root.arabic ? 0 : parent.width - self.width;
+            y: -list.content-y * list.height / list.content-height;
+            width: 3 * root.u; height: list.height * list.height / list.content-height;
+            background: root.muted.with-alpha(0.45); border-radius: self.width / 2;
+        }
+        if root.browsing && root.items.length == 0: Rectangle {
+            background: root.panel; border-radius: 14 * root.u;
+            DevIcon { y: 17 * root.u; kind: "tool"; u: 1.35 * root.u; stroke: root.muted; }
+            Text {
+                y: 49 * root.u; height: 24 * root.u; width: parent.width;
+                text: root.arabic ? "لا يوجد نشاط تطوير ظاهر" : "No developer activity detected";
+                horizontal-alignment: center; color: root.ink; font-size: 14 * root.u; font-weight: 600;
+            }
+            Text {
+                y: 75 * root.u; height: 22 * root.u; width: parent.width;
+                text: root.arabic ? "افتح أداة تطوير أو اربط مشروعك المحلي" : "Open a developer tool or connect a project";
+                horizontal-alignment: center; color: root.muted; font-size: 12 * root.u;
+            }
+            example := Text {
+                y: 101 * root.u; height: 35 * root.u; width: parent.width;
+                horizontal-alignment: center; vertical-alignment: center;
+                color: root.ink; font-size: 12 * root.u; font-weight: 600;
+                text: root.arabic ? "عرض مثال JSON" : "View JSON example";
+                TouchArea {
+                    mouse-cursor: pointer; accessible-role: button; accessible-label: example.text;
+                    clicked => { root.help = true; }
+                }
+            }
+        }
+        if root.details: Rectangle {
+            private property <DevItem> item: root.items[root.selected];
+            background: root.panel; border-radius: 14 * root.u;
+            Text {
+                x: 12 * root.u; y: 7 * root.u; height: 44 * root.u; width: parent.width - 24 * root.u;
+                horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; overflow: elide;
+                text: parent.item.name; color: root.ink; font-size: 15 * root.u; font-weight: 650;
+            }
+            Text {
+                y: 53 * root.u; height: 23 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.tone(parent.item); font-size: 13 * root.u; font-weight: 600;
+                text: root.category(parent.item.kind) + "  ·  " + root.status(parent.item)
+                    + (parent.item.percent >= 0 ? "  ·  " + parent.item.percent + "%" : "");
+            }
+            Text {
+                y: 86 * root.u; height: 20 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.ink; font-size: 12.5 * root.u;
+                text: parent.item.count > 0 ? (root.arabic ? "عدد العمليات المحلية  ·  " : "Local processes  ·  ") + parent.item.count :
+                    (root.arabic ? "تنتهي الحالة عند " : "Expires at ") + parent.item.expires + "  ·  developer.json";
+            }
+            Text {
+                y: 112 * root.u; height: 22 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.muted; font-size: 12 * root.u;
+                text: parent.item.count > 0 ? (root.arabic ? "اسم العملية فقط، بدون تفاصيل المهام" : "Process name only. Task state is unknown.") :
+                    (root.arabic ? "للعرض فقط، تابع الإجراء من مشروعك" : "Read-only. Manage this in your project.");
+            }
+        }
+        if root.help: Rectangle {
+            background: root.panel; border-radius: 14 * root.u;
+            Text {
+                y: 8 * root.u; height: 21 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.ink; font-size: 12 * root.u; font-weight: 600;
+                text: root.arabic ? "احفظ developer.json في مجلد البيانات" : "Save developer.json in the data folder";
+            }
+            Text {
+                y: 29 * root.u; height: 37 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.muted; font-size: 11.5 * root.u;
+                text: "%LOCALAPPDATA%\\Marqaba\\Marqaba\\data\nLinux  ·  ~/.local/share/marqaba";
+            }
+            Rectangle {
+                x: 9 * root.u; y: 66 * root.u; width: parent.width - 18 * root.u; height: 49 * root.u;
+                background: root.panel; border-radius: 8 * root.u;
+                Text {
+                    horizontal-alignment: center; vertical-alignment: center;
+                    font-size: 12 * root.u; color: root.ink;
+                    text: "[{\"name\":\"API\", \"kind\":\"build\",\n\"state\":\"running\", \"percent\":42, \"ttl\":300}]";
+                }
+            }
+            Text {
+                y: 122 * root.u; height: 21 * root.u; width: parent.width;
+                horizontal-alignment: center; color: root.muted; font-size: 11.5 * root.u;
+                text: root.arabic ? "مدة العرض بالثواني من آخر تحديث للملف" : "TTL in seconds since the last file update";
+            }
+        }
+    }
+}

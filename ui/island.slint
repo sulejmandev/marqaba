@@ -1,3 +1,4 @@
+import { DeveloperCard, DevItem } from "developer.slint";
 import { AudioPanel } from "audio.slint";
 import { TaskCard, TaskItem } from "tasks.slint";
 import { FocusCard } from "focus.slint";
@@ -218,6 +219,11 @@ export component Island inherits Window {
     in property <int> power-percent: -1;
     in property <bool> charging;
     callback refresh-power;
+    in property <[DevItem]> dev-items;
+    callback refresh-developer;
+    private property <bool> developer-visible: expanded && !suspended && !hovering-file && page == 14;
+    changed developer-visible => { if root.developer-visible {root.refresh-developer();} }
+    Timer { running: root.developer-visible; interval: 4s; triggered => {root.refresh-developer();} }
     in property <bool> suspended;
     private property <bool> player-visible: expanded && !suspended && (page == 0 || page == 1) && !hovering-file;
     out property <bool> power-visible: expanded && !suspended && page == 0 && !hovering-file &&
@@ -418,6 +424,11 @@ export component Island inherits Window {
                     toggle(i) => {root.task-toggle(i);}
                     remove(i) => {root.task-remove(i);}
                 }
+                if root.page == 14 && !root.hovering-file: DeveloperCard {
+                    width: parent.width; height: parent.height;
+                    arabic: root.arabic; light: surface.light; accent: root.accent;
+                    u: root.unit; items: root.dev-items;
+                }
                 if root.page == 5 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;
                     Text {
@@ -425,11 +436,11 @@ export component Island inherits Window {
                         horizontal-alignment: center; font-weight: 600;
                         text: root.arabic ? "مساحات العمل" : "Workspaces";
                     }
-                    for title[i] in (root.arabic ? ["التركيز", "الموسيقى", "الملفات", "المهام"] : ["Focus", "Media", "Files", "Tasks"]): Action {
+                    for title[i] in (root.arabic ? ["المطوّر", "التركيز", "الموسيقى", "المهام"] : ["Developer", "Focus", "Media", "Tasks"]): Action {
                         x: parent.width/2 + ((root.arabic ? 3 - i : i)*128 - 251)*root.unit; y: 77*root.unit;
                         width: 118*root.unit; height: 43*root.unit; font: 13*root.unit;
                         label: title;
-                        activate => {root.navigate(i == 0 ? 10 : i == 1 ? 1 : i == 2 ? 4 : 7);}
+                        activate => {root.navigate(i == 0 ? 14 : i == 1 ? 10 : i == 2 ? 1 : 7);}
                     }
                 }
                 if root.page == 4 && !root.hovering-file: Rectangle {
