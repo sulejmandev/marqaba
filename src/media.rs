@@ -157,27 +157,24 @@ mod win {
                     observed = Some(current);
                 }
             }
-            let title = observed.as_ref().and_then(|session| {
+            let track = observed.as_ref().and_then(|session| {
                 if session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? != Status::Playing {
                     return None;
                 }
-                Some(
-                    session
-                        .TryGetMediaPropertiesAsync()
-                        .ok()?
-                        .join()
-                        .ok()?
-                        .Title()
-                        .ok()?
-                        .to_string_lossy(),
-                )
+                let props = session.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
+                Some((
+                    props.Title().ok()?.to_string_lossy(),
+                    props.Artist().unwrap_or_default().to_string_lossy(),
+                ))
             });
             let generation = active.clone();
             if ui
                 .upgrade_in_event_loop(move |ui| {
                     if generation.strong_count() > 0 && !ui.get_expanded() {
-                        ui.set_media_playing(title.is_some());
-                        ui.set_media_title(title.unwrap_or_default().into());
+                        ui.set_media_playing(track.is_some());
+                        let (title, artist) = track.unwrap_or_default();
+                        ui.set_media_title(title.into());
+                        ui.set_media_artist(artist.into());
                     }
                 })
                 .is_err()
