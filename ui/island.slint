@@ -191,6 +191,7 @@ export component Island inherits Window {
     in property <string> meeting-detail;
     in property <string> meeting-time;
     in property <bool> meeting-joinable;
+    in property <bool> meeting-soon;
     in property <string> agenda-title;
     in property <string> agenda-when;
     in property <string> agenda-link;
@@ -336,7 +337,7 @@ export component Island inherits Window {
             date-label: root.date-label;
             task-count: root.task-count;
             timer-text: root.timer-text; timing: root.timing;
-            summary: root.meeting-time == "" ? "" : root.meeting-time + " · " + root.meeting-title;
+            summary: !root.meeting-soon ? "" : root.meeting-time + " · " + root.meeting-title;
             context-page: 9;
             navigate(id) => {
                 if !root.expanded {root.toggle();}

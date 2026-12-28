@@ -240,6 +240,7 @@ pub fn refresh(ui: &Island) {
         .into(),
     );
     if let Some((start, minutes)) = upcoming(&ui.get_agenda_when(), now) {
+        ui.set_meeting_soon(minutes <= 15);
         ui.set_meeting_title(ui.get_agenda_title());
         ui.set_meeting_time(start.format("%H:%M").to_string().into());
         ui.set_meeting_detail(detail(start.date_naive(), minutes, ar).into());
@@ -248,6 +249,7 @@ pub fn refresh(ui: &Island) {
         ui.set_meeting_title(weekday(now.date_naive(), ar).into());
         ui.set_meeting_detail(date_text(now.date_naive(), ar).into());
         ui.set_meeting_time(Default::default());
+        ui.set_meeting_soon(false);
         ui.set_meeting_joinable(false);
     }
 }
