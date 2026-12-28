@@ -208,8 +208,8 @@ export component LayoutEditor inherits Rectangle {
         x: root.secondary; y: 5 * root.step; width: root.column; height: 2 * root.step;
         horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
         font-size: 13px; color: #aaa; wrap: word-wrap;
-        text: root.arabic ? "هذا الترتيب خاص بقائمة المزيد. لتخصيص الرئيسية والشريط السفلي، افتح الأدوات." :
-            "This order applies to More. Customize Home and the bottom bar in Widgets.";
+        text: root.arabic ? "تظهر المفضّلة أولًا في قائمة المزيد. لتعديلها، افتح الأدوات." :
+            "Favorites appear first in More. Customize them in Widgets.";
     }
     Text {
         x: main.x; y: main.height; width: main.width; height: root.step;

@@ -82,7 +82,9 @@ fn configure(ui: &Island, settings: &Settings) {
         ui.set_notice("".into());
     }
     ui.set_widgets((&settings.widgets).into());
-    ui.set_island_layout((&settings.island_layout).into());
+    ui.set_more_tools(slint::VecModel::from_slice(
+        &settings.widgets.more_tools(&settings.island_layout),
+    ));
     let mut appearance = SurfaceStyle::from(&settings.appearance);
     appearance.blur = settings.performance.effective_blur(appearance.blur);
     ui.set_appearance(appearance);

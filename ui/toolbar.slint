@@ -104,48 +104,45 @@ export component TopTabs inherits Rectangle {
         tool: tab; active: root.selected == tab; bare: true;
         activate => {root.navigate(tab);}
     }
-    for tab[i] in [11,12]: ToolButton {
+    for tab[i] in [11,12,18]: ToolButton {
         x: root.arabic ? i*self.width : parent.width - (i+1)*self.width;
         width: 32*root.u; height: self.width;
         u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
-        tool: tab; active: tab==12 && root.pinned; bare: true; icon-only: true;
+        tool: tab; active: tab==12 ? root.pinned : root.selected == tab; bare: true; icon-only: true;
         activate => {root.navigate(tab);}
     }
     Rectangle {
-        x: root.arabic ? 72*root.u : parent.width - 72*root.u;
+        x: root.arabic ? 104*root.u : parent.width - 104*root.u;
         width: root.u; height: 17*root.u; background: root.light ? #00000025 : #ffffff25;
     }
     Text {
         width: 58*root.u; height: parent.height;
-        x: root.arabic ? 77*root.u : parent.width - self.width - 77*root.u;
+        x: root.arabic ? 109*root.u : parent.width - self.width - 109*root.u;
         text: root.clock; color: root.light ? #17171a : #eeeef0;
         font-weight: 600; font-size: 14*root.u; horizontal-alignment: center; vertical-alignment: center;
     }
 }
 
-export component Dock inherits Rectangle {
+export component ToolGrid inherits Rectangle {
     in property <length> u;
     in property <bool> arabic;
     in property <bool> light;
     in property <color> accent;
-    in property <int> selected;
     in property <[int]> tools;
-    in property <bool> grid;
     in property <int> unread;
     callback navigate(int);
-    private property <int> count: tools.length + (grid ? 3 : 1);
-    private property <int> columns: grid ? 4 : count;
-    private property <int> rows: ceil(count/columns);
+    private property <int> columns: 4;
+    private property <int> rows: max(1,ceil(tools.length/columns));
     private property <length> gap: 7*u;
-    for i in root.count: ToolButton {
-        tool: i < root.tools.length ? root.tools[i] : root.grid ? 15 + i - root.tools.length : 18;
+    for id[i] in root.tools: ToolButton {
+        tool: id;
         width: (parent.width - (root.columns - 1)*root.gap)/root.columns;
         height: (parent.height - (root.rows - 1)*root.gap)/root.rows;
         private property <length> offset: mod(i,root.columns)*(self.width + root.gap);
         x: root.arabic ? parent.width - self.width - offset : offset;
         y: floor(i/root.columns)*(self.height + root.gap);
         u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
-        active: !root.grid && root.selected == self.tool; badge: self.tool == 2 || self.tool == 18 ? root.unread : 0;
+        badge: self.tool == 2 ? root.unread : 0;
         activate => {root.navigate(self.tool);}
     }
 }

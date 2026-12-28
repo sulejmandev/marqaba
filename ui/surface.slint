@@ -31,10 +31,10 @@ export component IslandSurface inherits Rectangle {
     // The toolbar, cards and controls scale together, independently of the resting pill.
     in property <length> menu-unit: 1.5px;
     in property <length> max-body-height: 4096px;
-    out property <length> unit: min(menu-unit, max-body-width / 640, max-body-height / 300);
+    out property <length> unit: min(menu-unit, max-body-width / 640, max-body-height / 250);
     out property <length> open-width: min(max-body-width, 640 * unit * appearance.width-pct / 100);
     out property <length> body-width: compact-width + (open-width - compact-width) * progress;
-    out property <length> body-height: compact-height + (300 * unit - compact-height) * progress;
+    out property <length> body-height: compact-height + (250 * unit - compact-height) * progress;
     out property <length> content-width: self.width - 2 * shoulder;
     out property <length> shoulder: notch ? 12 * u : 0px;
     private property <length> compact-radius: notch ? 18 * u : compact-height / 2;

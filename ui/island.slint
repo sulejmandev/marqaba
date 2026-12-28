@@ -4,13 +4,12 @@ import { AudioPanel } from "audio.slint";
 import { TaskCard, TaskItem } from "tasks.slint";
 import { FocusCard } from "focus.slint";
 import { NotificationOptions } from "notification-options.slint";
-import { IslandLayoutView } from "island-layout.slint";
 import { SideCards } from "side-cards.slint";
 import { WidgetOptions } from "widgets.slint";
 import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
-import { TopTabs, Dock } from "toolbar.slint";
+import { TopTabs, ToolGrid } from "toolbar.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
 import { CompactBar } from "compact.slint";
@@ -136,7 +135,7 @@ export component Island inherits Window {
         interval: 15s;
         triggered => { root.refresh-power(); }
     }
-    in property <IslandLayoutView> island-layout;
+    in property <[int]> more-tools;
     in property <length> menu-unit: 1.5px;
     in property <length> max-body-height: 4096px;
     in property <length> max-body-width: 4096px;
@@ -270,19 +269,12 @@ export component Island inherits Window {
                     clicked => { root.toggle(); }
                 }
             }
-            Dock {
-                x: 14*root.unit; y: 246*root.unit; width: parent.width - 28*root.unit; height: 40*root.unit;
-                u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
-                tools: root.widgets.shortcuts; selected: root.page;
-                unread: root.activity.count;
-                navigate(id) => {root.navigate(id);}
-            }
             pane := Rectangle {
                 x: 14*root.unit; y: 52*root.unit; width: parent.width - 28*root.unit; height: 184*root.unit;
-                if root.page == 18 && !root.hovering-file: Dock {
+                if root.page == 18 && !root.hovering-file: ToolGrid {
                     width: parent.width; height: parent.height;
                     u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
-                    tools: root.island-layout.tabs; grid: true; unread: root.activity.count;
+                    tools: root.more-tools; unread: root.activity.count;
                     navigate(id) => {root.navigate(id);}
                 }
                 if root.page == 15 && !root.hovering-file: HomeCards {

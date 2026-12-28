@@ -43,6 +43,17 @@ fn visible(ids: &[i32], allowed: &[i32], limit: usize) -> Vec<i32> {
 }
 
 impl Widgets {
+    /// Keep favorites reachable without a permanently visible bottom toolbar.
+    pub fn more_tools(&self, layout: &crate::island_layout::IslandLayout) -> Vec<i32> {
+        let mut items = self.normalized().shortcuts;
+        for id in layout.normalized().tabs.into_iter().chain([15, 16, 17]) {
+            if !items.contains(&id) {
+                items.push(id);
+            }
+        }
+        items
+    }
+
     pub fn normalized(&self) -> Self {
         let mut primary = visible(&self.primary, PRIMARY, PRIMARY.len());
         if primary.is_empty() {
@@ -84,6 +95,16 @@ impl From<WidgetOptions> for Widgets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn more_leads_with_favorites_without_duplicating_tools() {
+        let items = Widgets::default().more_tools(&Default::default());
+        assert_eq!(&items[..4], &[3, 4, 17, 10]);
+        assert_eq!(items.len(), 16);
+        for id in (0..=12).chain([15, 16, 17]) {
+            assert_eq!(items.iter().filter(|&&entry| entry == id).count(), 1);
+        }
+    }
 
     #[test]
     fn missing_fields_restore_defaults_but_optional_groups_can_be_hidden() {

@@ -6,7 +6,7 @@ import { TaskCard } from "tasks.slint";
 import { SystemCard } from "system-card.slint";
 import { DeveloperCard } from "developer.slint";
 import { IslandSurface, Material, SurfaceStyle } from "surface.slint";
-import { TopTabs, Dock } from "toolbar.slint";
+import { TopTabs } from "toolbar.slint";
 import { Player } from "player.slint";
 import { SideCards } from "side-cards.slint";
 
@@ -129,7 +129,7 @@ export component LivePreview inherits Rectangle {
         private property <length> offset: root.notch ? 0px : root.gap * 1px;
         private property <float> fit: !root.expanded ? min(1,self.width / (243 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
             self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
-            (self.height - 12px) / (300 * menu-u + offset));
+            (self.height - 12px) / (250 * menu-u + offset));
         if root.mode == 1: Choice {
             width: min(parent.width - 32px, 580px); y: parent.height - 58px;
             options: root.arabic ? ["جاهز","يفكّر","يعمل","موافقة","اكتمل","موسيقى","خطأ"] :
@@ -169,11 +169,6 @@ export component LivePreview inherits Rectangle {
                     x: 14*surface.unit; y: 0; width: parent.width - 28*surface.unit; height: 52*surface.unit;
                     u: surface.unit; light: surface.light; accent: root.accent;
                     arabic: root.arabic; clock: root.clock;
-                }
-                Dock {
-                    x: 14*surface.unit; y: 246*surface.unit; width: parent.width - 28*surface.unit;
-                    height: 40*surface.unit; u: surface.unit; light: surface.light; accent: root.accent;
-                    arabic: root.arabic; tools: root.widgets.shortcuts;
                 }
                 Rectangle {
                     y: 0; width: 85 * surface.unit; height: 24 * surface.unit;
