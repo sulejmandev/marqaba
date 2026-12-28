@@ -1,3 +1,4 @@
+import { FocusCard } from "focus.slint";
 import { NotificationOptions } from "notification-options.slint";
 import { IslandLayoutView } from "island-layout.slint";
 import { QuickActions } from "quick-actions.slint";
@@ -249,6 +250,9 @@ export component Island inherits Window {
     }
     in property <bool> timing;
     in property <string> timer-text: "25:00";
+    in property <bool> timer-paused;
+    in property <int> timer-percent;
+    callback pause-timer;
     callback countdown(int);
     callback animate(bool);
     callback next-activity;
@@ -538,25 +542,13 @@ export component Island inherits Window {
                         }
                     }
                 }
-                if root.page == 10 && !root.hovering-file: Rectangle {
-                    background: pane.card; border-radius: 14*root.unit;
-                    Text {
-                        y: 20*root.unit; height: 40*root.unit; color: pane.fg;
-                        text: root.timing ? root.timer-text : root.clock;
-                        font-size: 28*root.unit; horizontal-alignment: center;
-                    }
-                    for option[i] in (root.arabic ? ["٥ دقائق", "٢٥ دقيقة"] : ["5 min", "25 min"]): Action {
-                        visible: !root.timing;
-                        x: parent.width/2 + (i*118 - 113)*root.unit; y: 96*root.unit;
-                        width: 108*root.unit; height: 36*root.unit; font: 13*root.unit;
-                        label: option;
-                        activate => { root.countdown(i == 1 ? 25 : 5); }
-                    }
-                    if root.timing: Action {
-                        y: 96*root.unit; width: 142*root.unit; height: 36*root.unit;
-                        label: root.arabic ? "إيقاف المؤقّت" : "Stop timer";
-                        activate => {root.countdown(0);}
-                    }
+                if root.page == 10 && !root.hovering-file: FocusCard {
+                    width: parent.width; height: parent.height;
+                    u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
+                    timing: root.timing; timer-text: root.timer-text;
+                    paused: root.timer-paused; percent: root.timer-percent;
+                    countdown(minutes) => {root.countdown(minutes);}
+                    pause => {root.pause-timer();}
                 }
             }
         }

@@ -1,0 +1,140 @@
+export component FocusCard inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <color> accent: #ff7428;
+    in property <bool> timing;
+    in property <bool> paused;
+    in property <int> percent;
+    in property <string> timer-text: "25:00";
+    callback countdown(int);
+    callback pause();
+
+    private property <bool> full: self.width >= 400*u && self.height >= 130*u;
+    private property <length> unit: full ? min(u, self.width / 480, self.height / 172)
+        : min(u, self.width / 230, self.height / 95);
+    private property <length> inset: full ? self.width * 0.095 : 17*unit;
+    private property <color> ink: light ? #221c19 : #fffaf7;
+    private property <color> tint: light ? accent.mix(#20100a, 50%) : accent.mix(white, 40%);
+    private property <bool> running: timing && !paused;
+    border-radius: 17*unit;
+    background: @linear-gradient(125deg, (light ? #ffe6d7 : #271b17) 0%,
+        (light ? #f2f0ef : #19191b) 63%);
+
+    copy := Rectangle {
+        x: root.arabic ? dial.x + dial.width + 12*root.unit : root.inset;
+        width: root.width - 2*root.inset - dial.width - 12*root.unit;
+        height: (root.full ? 136 : 70)*root.unit;
+        heading := Rectangle {
+            y: 0;
+            height: (root.full ? 24 : 21)*root.unit;
+            width: parent.width;
+            Path {
+                width: (root.full ? 18 : 14)*root.unit; height: self.width;
+                x: root.arabic ? parent.width - self.width : 0px;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: root.tint; stroke-width: (root.full ? 1.6 : 1.35)*root.unit;
+                stroke-line-cap: round;
+                commands: "M20.5 13.5A8.5 8.5 0 1 1 3.5 13.5 8.5 8.5 0 1 1 20.5 13.5ZM10 2H14M12 2V5M18 7L20 5M12 13L15 10";
+            }
+            Text {
+                x: root.arabic ? 0px : (root.full ? 25 : 19)*root.unit;
+                width: parent.width - (root.full ? 25 : 19)*root.unit;
+                text: root.paused ? (root.arabic ? "متوقف مؤقتًا" : "Paused")
+                    : (root.arabic ? "تركيز" : "Focus");
+                color: root.tint; font-weight: 600; font-size: (root.full ? 17 : 13)*root.unit;
+                horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+            }
+            if !root.full && root.timing: Rectangle {
+                width: 25*root.unit; height: self.width;
+                x: root.arabic ? 0px : parent.width - self.width;
+                border-radius: self.width/2;
+                background: reset.has-hover ? root.ink.with-alpha(0.12) : transparent;
+                Path {
+                    width: 14*root.unit; height: self.width;
+                    viewbox-width: 24; viewbox-height: 24;
+                    stroke: root.ink; stroke-line-cap: round; stroke-width: 1.4*root.unit;
+                    commands: "M4 4V10H10M4 10A8.5 8.5 0 1 1 5 17";
+                }
+                reset := TouchArea {
+                    mouse-cursor: pointer; accessible-role: button;
+                    accessible-label: root.arabic ? "إعادة ضبط المؤقت" : "Reset timer";
+                    clicked => { root.countdown(0); }
+                }
+            }
+        }
+        Text {
+            y: heading.height; width: parent.width; height: (root.full ? 74 : 49)*root.unit;
+            text: root.timer-text; color: root.ink;
+            font-size: (root.full ? 62 : 39)*root.unit; font-weight: 550;
+            letter-spacing: -0.035*self.font-size;
+            horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        }
+        if root.full: Rectangle {
+            y: parent.height - self.height; height: 30*root.unit; width: parent.width;
+            for minutes[i] in [5, 25, 50, 0]: Rectangle {
+                visible: root.timing ? minutes == 0 : minutes != 0;
+                width: (minutes == 0 ? 106 : 76)*root.unit; height: parent.height;
+                private property <length> offset: (minutes == 0 ? 0 : i)*84*root.unit;
+                x: root.arabic ? parent.width - self.width - offset : offset;
+                border-radius: self.height/2;
+                background: tap.pressed ? root.accent.with-alpha(0.35)
+                    : tap.has-hover ? root.ink.with-alpha(0.16)
+                    : minutes == 25 ? root.accent.with-alpha(0.16) : root.ink.with-alpha(0.07);
+                label := Text {
+                    text: minutes == 0 ? (root.arabic ? "إعادة الضبط" : "Reset")
+                        : minutes + (root.arabic ? " دقيقة" : " min");
+                    font-size: 13*root.unit; font-weight: 600;
+                    color: minutes == 25 ? root.tint : root.ink;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                tap := TouchArea {
+                    mouse-cursor: pointer; accessible-role: button; accessible-label: label.text;
+                    clicked => { root.countdown(minutes); }
+                }
+            }
+        }
+    }
+
+    dial := Rectangle {
+        width: (root.full ? 126 : 69)*root.unit; height: self.width;
+        x: root.arabic ? root.inset : parent.width - self.width - root.inset;
+        border-radius: self.width/2;
+        background: root.light ? #fff7ef : #221a17;
+        border-width: self.width * 0.045;
+        border-color: root.ink.with-alpha(0.12);
+        // Feed reports elapsed percent. The dial shows the remaining portion.
+        private property <angle> arc: min(0.9999, 1 - (root.timing ? root.percent : 0)/100)*360deg;
+        if !root.timing || root.percent < 100: Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 100; viewbox-height: 100;
+            stroke-width: dial.border-width; stroke: root.accent; stroke-line-cap: round;
+            MoveTo { x: 50; y: 0; }
+            ArcTo {
+                x: 50 + 50*sin(dial.arc); y: 50 - 50*cos(dial.arc);
+                radius-x: 50; radius-y: 50;
+                large-arc: dial.arc > 180deg; sweep: true;
+            }
+        }
+        Rectangle {
+            width: parent.width * (play.pressed ? 0.60 : 0.65); height: self.width;
+            border-radius: self.width/2;
+            background: play.has-hover ? root.accent.brighter(12%) : root.accent;
+            Path {
+                width: parent.width * 0.5; height: self.width;
+                viewbox-width: 24; viewbox-height: 24;
+                fill: root.accent.red*0.299 + root.accent.green*0.587 + root.accent.blue*0.114 > 132
+                    ? #1c0b02 : white;
+                commands: root.running ? "M5 4H10V20H5ZM14 4H19V20H14Z"
+                    : "M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z";
+            }
+        }
+        play := TouchArea {
+            mouse-cursor: pointer; accessible-role: button;
+            accessible-label: !root.timing ? (root.arabic ? "بدء جلسة تركيز" : "Start focus session")
+                : root.paused ? (root.arabic ? "استئناف" : "Resume")
+                : (root.arabic ? "إيقاف مؤقت" : "Pause");
+            clicked => { if root.timing { root.pause(); } else { root.countdown(25); } }
+        }
+    }
+}
