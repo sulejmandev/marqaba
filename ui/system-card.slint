@@ -1,0 +1,106 @@
+export component SystemCard inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <color> accent;
+    in property <int> cpu-pct: -1;
+    in property <int> ram-pct: -1;
+    in property <bool> gaming;
+
+    preferred-width: 337 * u;
+    preferred-height: 184 * u;
+    border-radius: 14 * u;
+    background: light ? #e8e8eb : #151516;
+    private property <color> ink: light ? #151518 : #fafafa;
+    private property <color> muted: light ? #53555e : #b6b7bf;
+    private property <color> highlight: light ? accent.mix(black, 32%) : accent.mix(white, 19%);
+    private property <length> inset: clamp(root.width / 21, 16 * u, 24 * u);
+    private property <bool> wide: root.width >= 450 * u;
+
+    header := Rectangle {
+        x: root.inset; y: 13 * root.u;
+        width: parent.width - 2 * self.x; height: 26 * root.u;
+        Text {
+            x: root.arabic ? parent.width - self.width : 0px;
+            width: parent.width - mode.width - 8 * root.u; height: parent.height;
+            text: root.arabic ? "استخدام النظام" : "System usage";
+            font-size: 15 * root.u; font-weight: 650; color: root.ink;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center; overflow: elide;
+        }
+        mode := Rectangle {
+            x: root.arabic ? 0px : parent.width - self.width;
+            width: caption.preferred-width + 40 * root.u; height: parent.height;
+            border-radius: self.height / 2;
+            background: root.accent.with-alpha(root.light ? 0.16 : 0.12);
+            Path {
+                x: root.arabic ? parent.width - self.width - 9 * root.u : 9 * root.u;
+                width: 17 * root.u; height: self.width;
+                viewbox-width: 24; viewbox-height: 24;
+                stroke: root.highlight; stroke-width: 1.55 * root.u;
+                stroke-line-cap: round; stroke-line-join: round;
+                commands: root.gaming
+                    ? "M8 6H16Q20 6 21 11L22 17Q22 21 18 18L15 15H9L6 18Q2 21 2 17L3 11Q4 6 8 6Z M6 11H10M8 9V13M15 12H15.2M18 10H18.2"
+                    : "M7 7L2 12L7 17 M17 7L22 12L17 17 M14 4L10 20";
+            }
+            caption := Text {
+                x: (root.arabic ? 10 : 30) * root.u; height: parent.height;
+                text: root.gaming ? (root.arabic ? "الألعاب" : "Gaming")
+                    : (root.arabic ? "التطوير" : "Developer");
+                font-size: 12 * root.u; font-weight: 600; color: root.ink;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    Rectangle {
+        width: root.u; height: parent.height - 83 * root.u; y: 60 * root.u;
+        background: root.ink.with-alpha(0.11);
+    }
+    for metric in [0, 1]: gauge := Rectangle {
+        private property <int> pct: metric == 0 ? root.cpu-pct : root.ram-pct;
+        private property <bool> available: pct >= 0 && pct <= 100;
+        private property <color> tint: metric == 0 ? root.highlight : root.light ? #11786e : #63d6c2;
+        x: root.inset + ((metric == 0) == root.arabic ? parent.width / 2 : 0px);
+        y: 54 * root.u; height: parent.height - self.y - 20 * root.u;
+        width: parent.width / 2 - 2 * root.inset;
+        Path {
+            x: root.arabic ? parent.width - self.width : 0px; y: 2 * root.u;
+            width: 17 * root.u; height: self.width;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke: gauge.available ? gauge.tint : root.muted;
+            stroke-width: 1.4 * root.u; stroke-line-cap: round; stroke-line-join: round;
+            commands: metric == 0
+                ? "M5 5H19V19H5Z M9 9H15V15H9Z M9 2V5M15 2V5M9 19V22M15 19V22M2 9H5M2 15H5M19 9H22M19 15H22"
+                : "M2 6H22V17H2Z M6 10V13M10 10V13M14 10V13M18 10V13 M5 17V20M9 17V20M15 17V20M19 17V20";
+        }
+        Text {
+            x: root.arabic ? 0px : 23 * root.u; y: 0px;
+            width: parent.width - 23 * root.u; height: 21 * root.u;
+            text: metric == 0 ? (root.arabic ? "المعالج" : "CPU")
+                : (root.arabic ? "الذاكرة" : "Memory");
+            color: root.muted; font-size: 13 * root.u; font-weight: 600;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center; overflow: elide;
+        }
+        Text {
+            y: 21 * root.u; width: parent.width; height: parent.height - 34 * root.u;
+            text: gauge.available ? gauge.pct + "%" : (root.arabic ? "غير متاح" : "Unavailable");
+            font-size: (gauge.available ? (root.wide ? 42 : 34) : 14) * root.u;
+            font-weight: gauge.available ? 650 : 500;
+            color: gauge.available ? root.ink : root.muted;
+            horizontal-alignment: root.arabic ? right : left;
+            vertical-alignment: center; overflow: elide;
+        }
+        if gauge.available: Rectangle {
+            width: parent.width; height: 8 * root.u; y: parent.height - self.height;
+            border-radius: self.height / 2; clip: true;
+            background: root.ink.with-alpha(0.12);
+            Rectangle {
+                x: root.arabic ? parent.width - self.width : 0px;
+                width: parent.width * gauge.pct / 100; height: parent.height;
+                background: gauge.tint; border-radius: self.height / 2;
+            }
+        }
+    }
+}

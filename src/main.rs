@@ -22,6 +22,7 @@ mod appearance;
 mod audio;
 mod backup;
 mod behavior;
+mod context;
 mod dashboard;
 mod desktop;
 mod developer;
@@ -153,6 +154,7 @@ impl Host {
         let ui = Island::new()?;
         audio::bind(&ui);
         developer::bind(&ui);
+        context::bind(&ui);
         power::bind(&ui);
         #[cfg(windows)]
         {

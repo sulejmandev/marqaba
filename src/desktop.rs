@@ -287,7 +287,17 @@ impl Desktop {
         }
         self.update_visibility();
         let time = crate::clock();
+        let context = if !self.paused && self.hosts.iter().any(|host| !host.hidden) {
+            crate::context::foreground(&self.settings.visibility, self.panel.pid())
+        } else {
+            None
+        };
         for host in &self.hosts {
+            if let Some(page) = context
+                && page != host.ui.get_foreground()
+            {
+                host.ui.set_foreground(page);
+            }
             if time != host.ui.get_clock() {
                 host.ui.set_clock(time.clone());
                 crate::agenda::refresh(&host.ui);
