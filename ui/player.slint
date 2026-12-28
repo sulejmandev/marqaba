@@ -13,6 +13,7 @@ export component Player inherits Rectangle {
     in property <int> duration-seconds;
     in property <color> accent;
     callback transport(int);
+    callback open-audio;
 
     private property <color> ink: light ? #151518 : #fbfbfc;
     private property <color> muted: light ? #55565a : #a7a7ac;
@@ -75,6 +76,21 @@ export component Player inherits Rectangle {
             text: root.timestamp(seconds);
             font-size: 10*root.u; color: root.muted;
             horizontal-alignment: i == 0 ? left : right;
+        }
+        Rectangle {
+            x: parent.width - self.width; y: 118*root.u;
+            width: 28*root.u; height: self.width; border-radius: self.width/2;
+            background: speaker.has-hover ? root.ink.with-alpha(0.1) : transparent;
+            Path {
+                width: 16*root.u; height: self.width;
+                stroke: root.ink; stroke-width: 1.4*root.u; stroke-line-cap: round;
+                commands: "M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19";
+            }
+            speaker := TouchArea {
+                mouse-cursor: pointer; accessible-role: button;
+                accessible-label: root.arabic ? "صوت النظام" : "System volume";
+                clicked => {root.open-audio();}
+            }
         }
         for id in [0,1,2]: Rectangle {
             x: (parent.width - self.width)/2 + (id - 1)*33*root.u; y: 118*root.u;

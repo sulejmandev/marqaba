@@ -18,6 +18,7 @@ slint::slint! {
 mod activity;
 mod agenda;
 mod appearance;
+mod audio;
 mod backup;
 mod behavior;
 mod dashboard;
@@ -148,6 +149,7 @@ impl Host {
         commands: async_channel::Sender<Command>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let ui = Island::new()?;
+        audio::bind(&ui);
         power::bind(&ui);
         #[cfg(windows)]
         {

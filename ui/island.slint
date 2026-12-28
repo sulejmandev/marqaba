@@ -1,3 +1,4 @@
+import { AudioPanel } from "audio.slint";
 import { TaskCard, TaskItem } from "tasks.slint";
 import { FocusCard } from "focus.slint";
 import { NotificationOptions } from "notification-options.slint";
@@ -203,6 +204,15 @@ export component Island inherits Window {
     in property <int> media-seconds;
     in property <int> media-duration;
     callback media-command(int);
+    in property <bool> audio-available;
+    in property <bool> audio-muted;
+    in property <int> volume;
+    callback set-volume(int);
+    callback toggle-mute;
+    callback refresh-audio;
+    out property <bool> audio-visible: expanded && !suspended && !hovering-file && page == 17;
+    changed audio-visible => {if root.audio-visible { root.refresh-audio(); }}
+    Timer { running: root.audio-visible; interval: 2s; triggered => {root.refresh-audio();} }
     in property <string> power-label;
     in property <string> power-detail;
     in property <int> power-percent: -1;
@@ -389,6 +399,7 @@ export component Island inherits Window {
                     track: root.media-title; artist: root.media-artist; artwork: root.media-art;
                     seconds: root.media-seconds; duration-seconds: root.media-duration;
                     transport(id) => {root.media-command(id);}
+                    open-audio => {root.navigate(17);}
                 }
                 if root.page == 9 && !root.hovering-file: Agenda {
                     width: parent.width; height: parent.height;
@@ -466,6 +477,13 @@ export component Island inherits Window {
                             else {clip-input.text = "";}
                         }
                     }
+                }
+                if root.page == 17 && !root.hovering-file: AudioPanel {
+                    width: parent.width; height: parent.height;
+                    arabic: root.arabic; u: root.unit; light: surface.light; accent: root.accent;
+                    available: root.audio-available; muted: root.audio-muted; volume: root.volume;
+                    set-volume(level) => {root.set-volume(level);}
+                    toggle-mute => {root.toggle-mute();}
                 }
                 if root.page == 6 && !root.hovering-file: Rectangle {
                     background: pane.card; border-radius: 14*root.unit;

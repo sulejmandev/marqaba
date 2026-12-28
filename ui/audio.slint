@@ -1,0 +1,180 @@
+export component AudioPanel inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <color> accent;
+    in property <bool> available;
+    in property <bool> muted;
+    in property <int> volume;
+    callback set-volume(int);
+    callback toggle-mute();
+
+    private property <color> ink: light ? #151518 : #fbfbfc;
+    private property <color> secondary: light ? #55565a : #a7a7ac;
+    private property <color> tint: light ? accent.mix(black, 23%) : accent.mix(white, 12%);
+    private property <color> level-color: available && !muted ? tint : secondary;
+    private property <string> title: arabic ? "مستوى صوت النظام" : "System volume";
+    private property <string> action: muted ? (arabic ? "إلغاء الكتم" : "Unmute") : (arabic ? "كتم الصوت" : "Mute");
+
+    width: 610*u; height: 184*u;
+    border-radius: 14*u;
+    background: light ? #e8e8eb : #151516;
+
+    Rectangle {
+        x: root.arabic ? parent.width - self.width - 24*root.u : 24*root.u;
+        y: 22*root.u; width: 46*root.u; height: self.width;
+        border-radius: self.width/2;
+        background: root.level-color.with-alpha(0.13);
+        Path {
+            width: 25*root.u; height: self.width;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke: root.level-color; stroke-width: 1.8*root.u; stroke-line-cap: round;
+            commands: "M3 9H7L12 5V19L7 15H3Z" +
+                (!root.available || root.muted ? " M16 10L21 15M21 10L16 15" :
+                 root.volume == 0 ? "" : root.volume < 50 ? " M16 9Q19 12 16 15" :
+                 " M16 9Q19 12 16 15 M19 6Q25 12 19 18");
+        }
+    }
+    Rectangle {
+        x: (root.arabic ? 160 : 84)*root.u; y: 20*root.u;
+        width: parent.width - 244*root.u; height: 52*root.u;
+        Text {
+            y: 0; height: 26*root.u; width: parent.width;
+            text: root.title; font-size: 17*root.u; font-weight: 650; color: root.ink;
+            horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        }
+        Text {
+            y: 27*root.u; height: 20*root.u; width: parent.width;
+            text: !root.available ? (root.arabic ? "التحكم بالصوت غير متاح" : "Volume control unavailable") :
+                root.muted ? (root.arabic ? "الصوت مكتوم" : "Output muted") :
+                (root.arabic ? "جهاز الإخراج الافتراضي" : "Default output");
+            font-size: 13*root.u; color: root.secondary;
+            horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        }
+    }
+    if root.available: Rectangle {
+        x: root.arabic ? 24*root.u : parent.width - self.width - 24*root.u;
+        y: 26*root.u; width: 118*root.u; height: 38*root.u;
+        border-radius: self.height/2;
+        background: root.muted ? root.tint.with-alpha(0.19) :
+            root.ink.with-alpha(toggle.pressed ? 0.19 : toggle.has-hover ? 0.13 : 0.07);
+        border-width: (button-keys.has-focus ? 2 : 1)*root.u;
+        border-color: button-keys.has-focus ? root.ink : root.muted ? root.tint : root.ink.with-alpha(0.1);
+        accessible-role: button;
+        accessible-label: root.action;
+        accessible-action-default => { root.toggle-mute(); }
+        forward-focus: button-keys;
+        Text {
+            text: root.action; color: root.ink; font-size: 13*root.u; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        toggle := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { button-keys.focus(); root.toggle-mute(); }
+        }
+        button-keys := FocusScope {
+            width: 0px; height: 0px;
+            key-pressed(event) => {
+                if event.text == Key.Space || event.text == Key.Return {
+                    if !event.repeat { root.toggle-mute(); }
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+
+    Text {
+        x: root.arabic ? parent.width - self.width - 24*root.u : 24*root.u;
+        y: 92*root.u; width: 104*root.u; height: 55*root.u;
+        text: root.available ? root.volume + "%" : "—";
+        font-weight: 650; font-size: 33*root.u; color: root.available ? root.ink : root.secondary;
+        horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+    }
+
+    // The scale increases left to right in both languages, like system volume keys.
+    slider := Rectangle {
+        x: (root.arabic ? 24 : 138)*root.u; y: 96*root.u;
+        width: parent.width - 162*root.u; height: 48*root.u;
+        opacity: root.available ? 1 : 0.45;
+        accessible-role: AccessibleRole.slider;
+        accessible-label: root.title;
+        accessible-enabled: root.available;
+        accessible-value: root.volume;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value-step: 1;
+        accessible-action-set-value(v) => { if v.is-float() { self.adjust(round(v.to-float())); } }
+        accessible-action-increment => { self.adjust(root.volume + 1); }
+        accessible-action-decrement => { self.adjust(root.volume - 1); }
+        forward-focus: slider-keys;
+
+        function adjust(value: int) {
+            if root.available { root.set-volume(clamp(value, 0, 100)); }
+        }
+
+        rail := Rectangle {
+            width: parent.width - 24*root.u; height: 9*root.u; border-radius: self.height/2;
+            background: root.light ? #cbcbcf : #38383d;
+            fill-level := Rectangle {
+                x: 0; width: root.available ? parent.width * root.volume / 100 : 0;
+                height: parent.height; border-radius: self.height/2; background: root.level-color;
+            }
+            if root.available: Rectangle {
+                x: fill-level.width - self.width/2;
+                width: (drag.pressed || drag.has-hover ? 22 : 19)*root.u;
+                height: self.width; border-radius: self.width/2;
+                background: root.ink;
+                border-color: root.level-color; border-width: 2*root.u;
+                if slider-keys.has-focus: Rectangle {
+                    width: parent.width + 7*root.u; height: self.width; border-radius: self.width/2;
+                    border-color: root.ink; border-width: root.u;
+                }
+            }
+            for tick in [0, 25, 50, 75, 100]: Text {
+                x: parent.width * tick / 100 - self.width/2; y: 24*root.u;
+                width: 30*root.u; height: 16*root.u;
+                text: tick; color: root.secondary; font-size: 11*root.u;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+        drag := TouchArea {
+            enabled: root.available; mouse-cursor: pointer;
+            property <int> last-position: -1;
+            function slide() {
+                let next = round(100 * clamp((self.mouse-x - rail.x) / rail.width, 0, 1));
+                if self.last-position != next {
+                    self.last-position = next;
+                    slider.adjust(next);
+                }
+            }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    slider-keys.focus();
+                    self.last-position = root.volume;
+                    self.slide();
+                } else if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                    self.last-position = -1;
+                }
+            }
+            moved => { if self.pressed && self.last-position >= 0 { self.slide(); } }
+        }
+        slider-keys := FocusScope {
+            enabled: root.available; width: 0px; height: 0px;
+            key-pressed(event) => {
+                if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                    slider.adjust(root.volume + 1);
+                } else if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                    slider.adjust(root.volume - 1);
+                } else if event.text == Key.Home {
+                    slider.adjust(0);
+                } else if event.text == Key.End {
+                    slider.adjust(100);
+                } else {
+                    return reject;
+                }
+                return accept;
+            }
+        }
+    }
+}
