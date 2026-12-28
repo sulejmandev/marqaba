@@ -3,7 +3,7 @@ use crate::{Island, signals::Signal};
 use slint::ComponentHandle;
 use std::{cell::RefCell, rc::Rc};
 
-const SOURCES: [&str; 6] = ["local", "meeting", "music", "tasks", "inbox", "clock"];
+use crate::sources::Sources;
 
 #[derive(Default, Debug, PartialEq, Eq)]
 struct Card {
@@ -42,11 +42,16 @@ fn from_signal(s: &Signal, ar: bool) -> Card {
     card(&format!("local/{}", s.id), &s.name, detail, state)
 }
 
-fn collect(ui: &Island, signals: &[Signal]) -> Vec<Card> {
+fn collect(ui: &Island, signals: &[Signal], sources: &Sources) -> Vec<Card> {
     let ar = ui.get_arabic();
     let mut cards = Vec::new();
     let brand = if ar { "مرقبة" } else { "Marqaba" };
-    for id in SOURCES {
+    for source in sources.0.iter().filter(|s| s.enabled) {
+        let id = source.id.as_str();
+        if source.custom() {
+            cards.push(card(id, &source.title, &source.detail, 0));
+            continue;
+        }
         match id {
             "local" => {
                 let offset = cards.len();
@@ -134,7 +139,7 @@ pub struct Deck {
     selected: usize,
 }
 impl Deck {
-    pub fn bind(ui: &Island) -> Rc<RefCell<Self>> {
+    pub fn bind(ui: &Island, sources: &Sources) -> Rc<RefCell<Self>> {
         let deck = Rc::new(RefCell::new(Self::default()));
         let weak = ui.as_weak();
         let view = deck.clone();
@@ -145,7 +150,7 @@ impl Deck {
                 view.paint(&weak.unwrap());
             }
         });
-        deck.borrow_mut().refresh(ui, &[]);
+        deck.borrow_mut().refresh(ui, &[], sources);
         deck
     }
     fn paint(&self, ui: &Island) {
@@ -169,8 +174,8 @@ impl Deck {
         };
         self.cards = next;
     }
-    pub fn refresh(&mut self, ui: &Island, signals: &[Signal]) {
-        let next = collect(ui, signals);
+    pub fn refresh(&mut self, ui: &Island, signals: &[Signal], sources: &Sources) {
+        let next = collect(ui, signals, sources);
         if self.cards != next {
             self.replace(next);
             self.paint(ui);

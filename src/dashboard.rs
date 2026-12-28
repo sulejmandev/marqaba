@@ -87,6 +87,8 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_behavior(value.behavior.into());
     ui.set_appearance((&value.appearance).into());
     ui.set_arabic(value.arabic);
+    value.sources.populate(ui);
+    ui.set_source_error(Default::default());
     ui.set_size_pct(value.size);
     ui.set_menu_size(value.menu_size);
     ui.set_transparency(value.transparency);
@@ -172,6 +174,10 @@ impl Editor {
         settings.visibility = ui.get_visibility().into();
         settings.appearance = ui.get_appearance().into();
         settings.behavior = ui.get_behavior().into();
+        settings.sources = crate::sources::Sources::from_ui(ui);
+        if settings.arabic != ui.get_arabic() {
+            settings.sources.populate(ui);
+        }
         settings.arabic = ui.get_arabic();
         settings.assistant = ui.get_assistant();
         settings.motion = ui.get_motion();
@@ -271,6 +277,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     populate(&ui, &current);
     crate::hotkeys::bind(&ui);
+    crate::sources::bind(&ui);
     crate::search::bind(&ui);
     crate::themes::bind(&ui);
     let parent_pid = std::env::args()
@@ -304,9 +311,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.on_restore(move || {
         let ui = weak.unwrap();
         // Restoring visual preferences must not delete named themes.
+        let sources = reset.borrow().saved.sources.clone();
         let themes = reset.borrow().saved.themes.clone();
         *reset.borrow_mut() = Editor::default();
         reset.borrow_mut().saved.themes = themes;
+        reset.borrow_mut().saved.sources = sources;
         populate(&ui, &reset.borrow().saved);
         reset.borrow_mut().refresh(&ui, false);
         ui.invoke_updated();
@@ -374,6 +383,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
             if weak
                 .upgrade_in_event_loop(move |ui| {
+                    if line == "capsule" {
+                        ui.invoke_show_capsule();
+                        return;
+                    }
                     if line == "assistant" {
                         ui.invoke_show_assistant();
                         return;

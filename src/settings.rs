@@ -7,6 +7,7 @@ use std::{fs, io, path::PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    pub sources: crate::sources::Sources,
     pub widgets: crate::widgets::Widgets,
     pub performance: crate::performance::Performance,
     pub themes: crate::themes::Themes,
@@ -33,6 +34,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            sources: Default::default(),
             widgets: Default::default(),
             notifications: Default::default(),
             themes: Default::default(),
@@ -76,6 +78,7 @@ impl Settings {
 
     pub(crate) fn parse(data: &[u8]) -> io::Result<Self> {
         let mut value: Self = serde_json::from_slice(data)?;
+        value.sources = value.sources.normalized();
         value.widgets = value.widgets.normalized();
         value.behavior = value.behavior.normalized();
         value.appearance.normalize();

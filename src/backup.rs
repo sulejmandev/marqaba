@@ -136,6 +136,12 @@ fn decode(bytes: &[u8]) -> io::Result<Settings> {
     }
     // Early v1 exports used only the collapsed island scale.
     if let Some(fields) = backup.settings.as_object_mut() {
+        if !fields.contains_key("sources") {
+            fields.insert(
+                "sources".into(),
+                serde_json::to_value(crate::sources::Sources::default())?,
+            );
+        }
         if !fields.contains_key("widgets") {
             fields.insert(
                 "widgets".into(),
@@ -309,6 +315,10 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("widgets");
+        legacy["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("sources");
         let restored = decode(&serde_json::to_vec(&legacy).unwrap()).unwrap();
         assert_eq!(restored.menu_size, 150);
         let mut missing = original.clone();

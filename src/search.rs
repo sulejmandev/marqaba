@@ -54,6 +54,14 @@ fn catalog() -> Vec<Entry> {
             "dashboard home summary resource usage ram processor لوحة التحكم الرئيسية ملخص الحالة الموارد",
         ),
         entry(
+            "capsule",
+            "Capsule",
+            "الكبسولة",
+            "Sources, priority and custom text cards",
+            "مصادر المحتوى وترتيب الأولوية والبطاقات النصية",
+            "bot agent AI Codex Claude Gemini music custom local capsule.json وكيل موسيقى بوت مخصص مصادر",
+        ),
+        entry(
             "island",
             "Island appearance",
             "مظهر الجزيرة",
@@ -265,6 +273,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 "overview",
+                "capsule",
                 "island",
                 "placement",
                 "assistant",

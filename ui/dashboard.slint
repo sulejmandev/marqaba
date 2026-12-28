@@ -1,3 +1,4 @@
+import { CapsuleSettings, SourceRow } from "capsule-settings.slint";
 import { WidgetSettings, WidgetOptions } from "widgets.slint";
 import { SettingsSearch, SearchResult } from "search.slint";
 import { BackupSettings } from "backup.slint";
@@ -70,7 +71,7 @@ export component Dashboard inherits Window {
                 IslandTab.assistant : id == "behavior" ? IslandTab.behavior : IslandTab.appearance;
             root.page = Page.island;
         } else {
-            root.page = id == "overview" ? Page.overview : id == "widgets" ? Page.widgets : id == "layout" ? Page.layout :
+            root.page = id == "capsule" ? Page.capsule : id == "overview" ? Page.overview : id == "widgets" ? Page.widgets : id == "layout" ? Page.layout :
                 id == "displays" ? Page.displays : id == "visibility" ? Page.visibility :
                 id == "shortcuts" ? Page.shortcuts : id == "about" ? Page.about :
                 id == "preview" ? Page.preview : id == "themes" ? Page.themes :
@@ -78,6 +79,16 @@ export component Dashboard inherits Window {
                 id == "performance" ? Page.performance : Page.settings;
         }
     }
+    in property <[SourceRow]> source-rows;
+    in property <string> source-error;
+    callback toggle-source(string);
+    callback move-source(string,int);
+    callback save-card(string,string,string);
+    callback delete-card(string);
+    callback open-sources;
+    callback reset-sources;
+    callback show-capsule;
+    show-capsule => {root.page = Page.capsule;}
     in property <bool> paused;
     callback pause(int);
     in-out property <VisibilityOptions> visibility;
@@ -115,6 +126,7 @@ export component Dashboard inherits Window {
     in property <bool> save-error;
     private property <string> page-title:
         page == Page.overview ? (arabic ? "نظرة عامة" : "Overview") :
+        page == Page.capsule ? (arabic ? "الكبسولة" : "Capsule") :
         page == Page.island ? (arabic ? "إعدادات الجزيرة" : "Island settings") :
         page == Page.widgets ? (arabic ? "الأدوات" : "Widgets") :
         page == Page.layout ? (arabic ? "قائمة المزيد" : "More menu") :
@@ -291,6 +303,16 @@ export component Dashboard inherits Window {
                 open-island => {root.page = Page.island; root.tab = IslandTab.appearance;}
                 open-displays => {root.page = Page.displays;}
                 pause(minutes) => {root.pause(minutes);}
+            }
+            if root.page == Page.capsule: CapsuleSettings {
+                width: rows.width; height: rows.height - 12px;
+                arabic: root.arabic; accent: root.accent; rows: root.source-rows; error: root.source-error;
+                toggle(id) => {root.toggle-source(id);}
+                move-row(id,delta) => {root.move-source(id,delta);}
+                save-card(id,title,detail) => {root.save-card(id,title,detail);}
+                delete-card(id) => {root.delete-card(id);}
+                open-folder => {root.open-sources();}
+                reset-order => {root.reset-sources();}
             }
             if root.page == Page.widgets: WidgetSettings {
                 width: rows.width; height: rows.height - 10px;

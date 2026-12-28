@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 pub enum Command {
     Ready,
     AgendaChanged,
+    EditCapsule,
     Signals(Vec<crate::signals::Signal>),
     TasksChanged,
     TestNotification,
@@ -113,6 +114,10 @@ impl Desktop {
                 self.manually_hidden = false;
                 self.update_visibility();
             }
+            Command::EditCapsule => {
+                self.process(Command::Dashboard);
+                self.panel.notify("capsule");
+            }
             Command::AssistantSettings => {
                 self.process(Command::Dashboard);
                 self.panel.notify("assistant");
@@ -143,6 +148,7 @@ impl Desktop {
                 }
                 self.settings = *next;
                 self.refresh(true);
+                self.refresh_capsules();
             }
         }
     }
@@ -287,7 +293,9 @@ impl Desktop {
     fn refresh_capsules(&self) {
         for host in &self.hosts {
             if !host.hidden && !host.ui.get_expanded() {
-                host.deck.borrow_mut().refresh(&host.ui, &self.signals);
+                host.deck
+                    .borrow_mut()
+                    .refresh(&host.ui, &self.signals, &self.settings.sources);
             }
         }
     }
@@ -301,10 +309,11 @@ impl Desktop {
             self.refresh(false);
         }
         self.update_visibility();
-        if self
-            .hosts
-            .iter()
-            .any(|host| !host.hidden && !host.ui.get_expanded())
+        if self.settings.sources.allows("local")
+            && self
+                .hosts
+                .iter()
+                .any(|host| !host.hidden && !host.ui.get_expanded())
         {
             let _ = self.sample.try_send(());
         }
@@ -361,7 +370,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         })?;
-    let _ = sample.try_send(());
+    if settings.sources.allows("local") {
+        let _ = sample.try_send(());
+    }
     let first = Host::new(&settings, commands.clone())?;
     let sender = commands.clone();
     let mut shortcuts = crate::hotkeys::Manager::new(move |key| {

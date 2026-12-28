@@ -15,6 +15,7 @@ slint::slint! {
     export { TaskItem } from "ui/tasks.slint";
     export { DevItem } from "ui/developer.slint";
     export { WidgetOptions } from "ui/widgets.slint";
+    export { SourceRow } from "ui/capsule-settings.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -43,6 +44,7 @@ mod power;
 mod search;
 mod settings;
 mod signals;
+mod sources;
 mod startup;
 mod tasks;
 mod themes;
@@ -84,6 +86,7 @@ fn configure(ui: &Island, settings: &Settings) {
     appearance.blur = settings.performance.effective_blur(appearance.blur);
     ui.set_appearance(appearance);
     ui.set_frame_ms(settings.performance.frame_ms());
+    ui.set_capsule_music(settings.sources.allows("music"));
     ui.set_u(settings.size as f32 / 100.0);
     ui.set_menu_unit(settings.menu_size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
@@ -233,6 +236,10 @@ impl Host {
         let toggle_feed = feed.clone();
         ui.on_toggle(move || toggle_feed.toggle(&weak.unwrap()));
 
+        let capsule = commands.clone();
+        ui.on_edit_capsule(move || {
+            let _ = capsule.try_send(Command::EditCapsule);
+        });
         let assistant = commands.clone();
         let weak = ui.as_weak();
         ui.on_assistant_settings(move || {
@@ -330,7 +337,7 @@ impl Host {
         ui.show()?;
 
         Ok(Self {
-            deck: capsule::Deck::bind(&ui),
+            deck: capsule::Deck::bind(&ui, &settings.sources),
             display_id: String::new(),
             hidden: false,
             #[cfg(windows)]
