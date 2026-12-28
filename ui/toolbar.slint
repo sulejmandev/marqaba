@@ -50,7 +50,7 @@ component ToolButton inherits Rectangle {
     callback activate;
     private property <string> name: arabic ? Tools.items[tool].arabic : Tools.items[tool].english;
     private property <color> ink: light ? #1d1e21 : #f3f3f6;
-    private property <color> tint: light ? accent.mix(black,30%) : accent.mix(white,12%);
+    private property <color> tint: light ? accent.mix(black,70%) : accent.mix(white,88%);
     private property <color> muted: light ? #53545e : #b4b5be;
     border-radius: min(12*u,self.height/2);
     background: hit.pressed ? accent.with-alpha(0.25) : active ? (bare ? ink.with-alpha(0.12) : accent.with-alpha(0.16))
@@ -97,8 +97,8 @@ export component TopTabs inherits Rectangle {
     callback navigate(int);
 
     for tab[i] in [0,14,1]: ToolButton {
-        private property <length> offset: (i == 0 ? 0 : i == 1 ? 78 : 178)*root.u;
-        width: (i == 1 ? 98 : 76)*root.u; height: 32*root.u;
+        private property <length> offset: (i == 0 ? 0 : i == 1 ? 78 : root.arabic ? 162 : 178)*root.u;
+        width: (i == 0 ? 76 : root.arabic ? (i == 1 ? 82 : 94) : (i == 1 ? 98 : 76))*root.u; height: 32*root.u;
         x: root.arabic ? parent.width - self.width - offset : offset;
         u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
         tool: tab; active: root.selected == tab; bare: true;
@@ -145,7 +145,7 @@ export component Dock inherits Rectangle {
         x: root.arabic ? parent.width - self.width - offset : offset;
         y: floor(i/root.columns)*(self.height + root.gap);
         u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
-        active: root.selected == self.tool; badge: self.tool == 2 || self.tool == 18 ? root.unread : 0;
+        active: !root.grid && root.selected == self.tool; badge: self.tool == 2 || self.tool == 18 ? root.unread : 0;
         activate => {root.navigate(self.tool);}
     }
 }
