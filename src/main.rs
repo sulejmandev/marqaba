@@ -14,6 +14,7 @@ slint::slint! {
     export { SearchResult } from "ui/search.slint";
     export { TaskItem } from "ui/tasks.slint";
     export { DevItem } from "ui/developer.slint";
+    export { WidgetOptions } from "ui/widgets.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -45,6 +46,7 @@ mod tasks;
 mod themes;
 mod tray;
 mod visibility;
+mod widgets;
 
 use desktop::Command;
 use settings::Settings;
@@ -74,6 +76,7 @@ fn configure(ui: &Island, settings: &Settings) {
     if !settings.notifications.enabled {
         ui.set_notice("".into());
     }
+    ui.set_widgets((&settings.widgets).into());
     ui.set_island_layout((&settings.island_layout).into());
     let mut appearance = SurfaceStyle::from(&settings.appearance);
     appearance.blur = settings.performance.effective_blur(appearance.blur);

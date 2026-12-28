@@ -198,27 +198,18 @@ export component LayoutEditor inherits Rectangle {
     LayoutGroup {
         x: root.secondary; y: 0; width: root.column;
         arabic: root.arabic; accent: root.accent; step: root.step;
-        title: root.arabic ? "أدوات الشريط العلوي" : "Toolbar icons";
+        title: root.arabic ? "عناصر التحكم" : "Controls";
         labels: root.arabic ? ["التقويم", "المؤقّت", "الإعدادات", "التثبيت"]
             : ["Calendar", "Timer", "Settings", "Pin"];
         ids: root.layout.tabs; start: root.split; first-id: 9; locked-id: 11;
         edited(next) => { root.change-tabs(next); }
     }
-    LayoutGroup {
-        x: root.secondary; y: 5 * root.step; width: root.column;
-        arabic: root.arabic; accent: root.accent; step: root.step;
-        title: root.arabic ? "بطاقات الرئيسية" : "Home cards";
-        labels: root.arabic ? ["التقويم", "الطاقة"] : ["Calendar", "Power"];
-        ids: root.layout.cards;
-        edited(next) => { root.change({ tabs: root.layout.tabs, cards: next, actions: root.layout.actions }); }
-    }
-    LayoutGroup {
-        x: root.secondary; y: 8 * root.step; width: root.column;
-        arabic: root.arabic; accent: root.accent; step: root.step;
-        title: root.arabic ? "الإجراءات السريعة" : "Quick actions";
-        labels: root.arabic ? ["المؤقّت", "المرآة", "الوارد"] : ["Timer", "Mirror", "Inbox"];
-        ids: root.layout.actions;
-        edited(next) => { root.change({ tabs: root.layout.tabs, cards: root.layout.cards, actions: next }); }
+    Text {
+        x: root.secondary; y: 5 * root.step; width: root.column; height: 2 * root.step;
+        horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
+        font-size: 13px; color: #aaa; wrap: word-wrap;
+        text: root.arabic ? "هذا الترتيب خاص بقائمة المزيد. لتخصيص الرئيسية والشريط السفلي، افتح الأدوات." :
+            "This order applies to More. Customize Home and the bottom bar in Widgets.";
     }
     Text {
         x: main.x; y: main.height; width: main.width; height: root.step;

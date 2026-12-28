@@ -1,11 +1,14 @@
 import { Choice, Label } from "controls.slint";
 import { Assistant, Companion, IslandBar } from "island.slint";
-import { IslandLayoutView } from "island-layout.slint";
+import { WidgetOptions } from "widgets.slint";
+import { TaskCard } from "tasks.slint";
+import { SystemCard } from "system-card.slint";
+import { DeveloperCard } from "developer.slint";
 import { IslandSurface, Material, SurfaceStyle } from "surface.slint";
 import { TopTabs, Dock } from "toolbar.slint";
 import { Player } from "player.slint";
-import { HomeCards } from "home-cards.slint";
-import { QuickActions } from "quick-actions.slint";
+import { SideCards } from "side-cards.slint";
+
 
 // Mirror the home pane without connecting any of the island's commands.
 component SampleHome inherits Rectangle {
@@ -13,37 +16,54 @@ component SampleHome inherits Rectangle {
     in property <bool> light;
     in property <bool> arabic;
     in property <color> accent;
-    in property <IslandLayoutView> layout;
-    private property <bool> cards: layout.cards.length > 0;
-    private property <bool> actions: layout.actions.length > 0;
-    private property <length> side-width: 205 * u;
+    in property <WidgetOptions> widgets;
+    private property <int> primary: widgets.primary.length > 0 ? widgets.primary[0] : 7;
+    private property <bool> cards: widgets.cards.length > 0;
+    private property <length> side-width: 254*u;
 
-    Player {
-        x: 0; y: 0; height: parent.height;
-        width: parent.width - (root.cards || root.actions ? root.side-width + 10 * root.u : 0px);
-        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
-        available: true; playing: true;
-        track: root.arabic ? "ضوء الغروب" : "Sunset Glow";
-        artist: root.arabic ? "مرقبة" : "Marqaba";
-        seconds: 84; duration-seconds: 210;
+    Rectangle {
+        width: parent.width - (root.cards ? root.side-width + 10*root.u : 0px);
+        x: root.arabic ? parent.width - self.width : 0;
+        if root.primary == 7: TaskCard {
+            width: parent.width; height: parent.height;
+            u: root.u; light: root.light; arabic: root.arabic; accent: root.accent; remaining: 2;
+            tasks: [
+                {title: root.arabic ? "مراجعة التصميم" : "Review the design",done: false},
+                {title: root.arabic ? "تجربة الاختصارات" : "Try the shortcuts",done: false},
+                {title: root.arabic ? "تجهيز النسخة" : "Prepare the build",done: true}
+            ];
+        }
+        if root.primary == 1: Player {
+            u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+            available: true; playing: true;
+            track: root.arabic ? "ضوء الغروب" : "Sunset Glow";
+            artist: root.arabic ? "مرقبة" : "Marqaba";
+            seconds: 84; duration-seconds: 210;
+        }
+        if root.primary == 14: DeveloperCard {
+            u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+            items: [{ name: "Marqaba", kind: "build", state: "running", count: 0, percent: 74, expires: "14:30" }];
+        }
+        if root.primary == 16: SystemCard {
+            width: parent.width; height: parent.height;
+            u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+            cpu-pct: 24; ram-pct: 48;
+        }
+        if root.primary == 2: Text {
+            text: root.arabic ? "الوارد · ٢" : "Inbox · 2"; color: root.light ? #18181a : white;
+            font-size: 15*root.u; horizontal-alignment: center;
+        }
     }
-    if root.cards: HomeCards {
-        x: parent.width - self.width; y: 0; width: root.side-width;
-        height: parent.height - (root.actions ? 31 * root.u : 0px);
-        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
-        cards: root.layout.cards;
+    if root.cards: SideCards {
+        x: root.arabic ? 0 : parent.width - self.width; y: 0; width: root.side-width;
+        height: parent.height; u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+        cards: root.widgets.cards; unread: 2;
         meeting-time: "14:30"; meeting-title: root.arabic ? "اجتماع الفريق" : "Team meeting";
-        meeting-detail: root.arabic ? "اليوم" : "Today";
+        meeting-detail: root.arabic ? "بعد ١٢ دقيقة" : "In 12 min";
+        joinable: true;
         power-label: root.arabic ? "البطارية" : "Battery";
         power-detail: root.arabic ? "جارٍ الشحن" : "Charging";
         percent: 78; charging: true;
-    }
-    if root.actions: QuickActions {
-        stacked: !root.cards;
-        x: parent.width - self.width; y: parent.height - self.height;
-        width: root.side-width; height: self.stacked ? parent.height : 24 * root.u;
-        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
-        actions: root.layout.actions; time: "25:00"; count: 2;
     }
 }
 
@@ -55,10 +75,7 @@ export component LivePreview inherits Rectangle {
         width-pct: 100, height-pct: 100, roundness: 100,
         shadow: 0, material: Material.dark, blur: false,
     };
-    in property <IslandLayoutView> island-layout: {
-        tabs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-        cards: [0, 1], actions: [0, 1, 2],
-    };
+    in property <WidgetOptions> widgets;
     in property <int> size-pct: 100;
     in property <int> menu-size: 150;
     in property <int> transparency: 8;
@@ -151,7 +168,7 @@ export component LivePreview inherits Rectangle {
                 Dock {
                     x: 14*surface.unit; y: 246*surface.unit; width: parent.width - 28*surface.unit;
                     height: 40*surface.unit; u: surface.unit; light: surface.light; accent: root.accent;
-                    arabic: root.arabic; tools: [3,4,17,10];
+                    arabic: root.arabic; tools: root.widgets.shortcuts;
                 }
                 Rectangle {
                     y: 0; width: 85 * surface.unit; height: 24 * surface.unit;
@@ -173,7 +190,7 @@ export component LivePreview inherits Rectangle {
                     width: parent.width - 28 * surface.unit; height: 184 * surface.unit;
                     if !root.dropping: SampleHome {
                         u: surface.unit; light: surface.light; accent: root.accent;
-                        arabic: root.arabic; layout: root.island-layout;
+                        arabic: root.arabic; widgets: root.widgets;
                     }
                     if root.dropping: Rectangle {
                         background: surface.light ? #e7e7eb : #151516;

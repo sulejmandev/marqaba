@@ -5,7 +5,8 @@ import { TaskCard, TaskItem } from "tasks.slint";
 import { FocusCard } from "focus.slint";
 import { NotificationOptions } from "notification-options.slint";
 import { IslandLayoutView } from "island-layout.slint";
-import { QuickActions } from "quick-actions.slint";
+import { SideCards } from "side-cards.slint";
+import { WidgetOptions } from "widgets.slint";
 import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
@@ -222,21 +223,24 @@ export component Island inherits Window {
     callback refresh-power;
     in property <[DevItem]> dev-items;
     callback refresh-developer;
-    private property <bool> developer-visible: expanded && !suspended && !hovering-file && page == 14;
+    private property <bool> developer-visible: expanded && !suspended && !hovering-file && content == 14;
     changed developer-visible => { if root.developer-visible {root.refresh-developer();} }
     Timer { running: root.developer-visible; interval: 4s; triggered => {root.refresh-developer();} }
+    in property <WidgetOptions> widgets;
     in property <int> foreground;
+    private property <int> favorite: widgets.primary.length > 0 ? widgets.primary[0] : 7;
+    private property <int> content: page == 0 ? favorite : page;
     in property <int> cpu-pct: -1;
     in property <int> ram-pct: -1;
     callback refresh-system;
-    private property <bool> system-visible: expanded && !suspended && !hovering-file && page == 16;
+    private property <bool> system-visible: expanded && !suspended && !hovering-file && content == 16;
     changed system-visible => { if root.system-visible {root.refresh-system();} }
     Timer { running: root.system-visible; interval: 2s; triggered => {root.refresh-system();} }
     in property <bool> suspended;
-    private property <bool> player-visible: expanded && !suspended && (page == 0 || page == 1) && !hovering-file;
+    private property <bool> player-visible: expanded && !suspended && (page == 1 || (page == 0 && favorite == 1)) && !hovering-file;
     out property <bool> power-visible: expanded && !suspended && !hovering-file && (page == 15 || (page == 0 &&
-        ((island-layout.cards.length > 0 && island-layout.cards[0] == 1)
-        || (island-layout.cards.length > 1 && island-layout.cards[1] == 1))));
+        ((widgets.cards.length > 0 && widgets.cards[0] == 15)
+        || (widgets.cards.length > 1 && widgets.cards[1] == 15))));
     changed player-visible => {root.media-command(root.player-visible ? -1 : -2);}
     changed power-visible => {if root.power-visible {root.refresh-power();}}
     Timer {
@@ -266,7 +270,9 @@ export component Island inherits Window {
         if id == 11 { root.settings(); }
         else if id == 8 {root.assistant-settings();}
         else if id == 12 { root.pinned = !root.pinned; root.pin(root.pinned); }
-        else { root.page = id == root.page ? 0 : id; }
+        else {
+            root.page = id == root.page ? 0 : id;
+        }
     }
     in property <bool> timing;
     in property <string> timer-text: "25:00";
@@ -320,7 +326,7 @@ export component Island inherits Window {
             context-page: 9;
             navigate(id) => {
                 if !root.expanded {root.toggle();}
-                root.navigate(id);
+                if id != 0 {root.navigate(id);}
             }
             activity: root.activity; light: surface.light;
             y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
@@ -362,7 +368,7 @@ export component Island inherits Window {
             Dock {
                 x: 14*root.unit; y: 246*root.unit; width: parent.width - 28*root.unit; height: 40*root.unit;
                 u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
-                tools: [3,4,17,10]; selected: root.page;
+                tools: root.widgets.shortcuts; selected: root.page;
                 unread: root.activity.count;
                 navigate(id) => {root.navigate(id);}
             }
@@ -382,7 +388,12 @@ export component Island inherits Window {
                 }
                 private property <color> fg: surface.light ? #141418 : #fafafa;
                 private property <color> card: surface.light ? #e7e7eb : #151516;
-                if root.page == 2 || root.hovering-file: Rectangle {
+                private property <bool> sidebar: root.page == 0 && root.widgets.cards.length > 0 && !root.hovering-file;
+                private property <length> side-width: 254*root.unit;
+                private property <length> primary-width: self.width - (sidebar ? side-width + 10*root.unit : 0px);
+                private property <length> primary-x: root.arabic ? self.width - primary-width : 0px;
+                if root.content == 2 || root.hovering-file: Rectangle {
+                    x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     background: pane.card; border-radius: 14*root.unit;
                     if root.activity.count > 0 && !root.hovering-file: ActivityDetails {
                         width: parent.width - 28*root.unit; light: surface.light;
@@ -398,35 +409,23 @@ export component Island inherits Window {
                         font-size: 15*root.unit; color: pane.fg;
                     }
                 }
-                private property <[int]> cards: root.island-layout.cards;
-                private property <[int]> actions: root.island-layout.actions;
-                private property <bool> sidebar: root.page == 0 && (cards.length > 0 || actions.length > 0);
-                private property <length> side-width: 205*root.unit;
-                if pane.sidebar && pane.actions.length > 0 && !root.hovering-file: QuickActions {
-                    stacked: pane.cards.length == 0;
-                    width: pane.side-width; height: self.stacked ? parent.height : 24*root.unit;
-                    x: parent.width - self.width; y: parent.height - self.height;
+                if pane.sidebar: SideCards {
+                    x: root.arabic ? 0 : parent.width - self.width; y: 0; width: pane.side-width; height: parent.height;
                     u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
-                    actions: pane.actions; time: root.timer-text; running: root.timing;
-                    count: root.activity.count;
-                    navigate(id) => {
-                        if id == 10 && !root.timing { root.countdown(25); }
-                        else {root.navigate(id);}
-                    }
-                }
-                if pane.sidebar && !root.hovering-file: HomeCards {
-                    x: parent.width - self.width; y: 0; width: pane.side-width;
-                    height: parent.height - (pane.actions.length > 0 ? 31*root.unit : 0px);
-                    u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
-                    cards: pane.cards; power-label: root.power-label; power-detail: root.power-detail;
+                    cards: root.widgets.cards; unread: root.activity.count;
+                    power-label: root.power-label; power-detail: root.power-detail;
                     percent: root.power-percent; charging: root.charging;
                     meeting-title: root.meeting-title; meeting-detail: root.meeting-detail;
                     meeting-time: root.meeting-time; joinable: root.meeting-joinable;
-                    calendar => {root.navigate(9);}
+                    navigate(id) => {root.navigate(id);}
                     join => {root.agenda-join();}
+                    timing: root.timing; timer-text: root.timer-text;
+                    paused: root.timer-paused; timer-percent: root.timer-percent;
+                    countdown(m) => {root.countdown(m);}
+                    pause => {root.pause-timer();}
                 }
-                if (root.page == 1 || (root.page == 0 && root.media-playing)) && !root.hovering-file: Player {
-                    x: 0; width: parent.width - (pane.sidebar ? pane.side-width + 10*root.unit : 0px); height: parent.height;
+                if root.content == 1 && !root.hovering-file: Player {
+                    x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                     available: root.media-available; playing: root.media-playing;
                     track: root.media-title; artist: root.media-artist; artwork: root.media-art;
@@ -443,21 +442,21 @@ export component Island inherits Window {
                     clear => {root.agenda-clear();}
                     close => {root.navigate(0);}
                 }
-                if (root.page == 7 || (root.page == 0 && !root.media-playing)) && !root.hovering-file: TaskCard {
-                    x: 0; width: parent.width - (pane.sidebar ? pane.side-width + 10*root.unit : 0px); height: parent.height;
+                if root.content == 7 && !root.hovering-file: TaskCard {
+                    x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     light: surface.light; accent: root.accent; arabic: root.arabic; u: root.unit;
                     tasks: root.daily-tasks; remaining: root.task-count; error: root.task-error;
                     add(title) => {root.task-add(title);}
                     toggle(i) => {root.task-toggle(i);}
                     remove(i) => {root.task-remove(i);}
                 }
-                if root.page == 16 && !root.hovering-file: SystemCard {
-                    width: parent.width; height: parent.height;
+                if root.content == 16 && !root.hovering-file: SystemCard {
+                    x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     arabic: root.arabic; light: surface.light; accent: root.accent;
                     u: root.unit; cpu-pct: root.cpu-pct; ram-pct: root.ram-pct; gaming: root.foreground == 16;
                 }
-                if root.page == 14 && !root.hovering-file: DeveloperCard {
-                    width: parent.width; height: parent.height;
+                if root.content == 14 && !root.hovering-file: DeveloperCard {
+                    x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     arabic: root.arabic; light: surface.light; accent: root.accent;
                     u: root.unit; items: root.dev-items;
                 }

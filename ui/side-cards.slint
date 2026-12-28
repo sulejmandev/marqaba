@@ -1,0 +1,74 @@
+import { FocusCard } from "focus.slint";
+import { HomeCards } from "home-cards.slint";
+
+// Two ordered slots. A single widget can take the whole column.
+export component SideCards inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <[int]> cards;
+    in property <int> unread;
+    in property <string> meeting-title;
+    in property <string> meeting-time;
+    in property <string> meeting-detail;
+    in property <bool> joinable;
+    in property <string> power-label;
+    in property <string> power-detail;
+    in property <int> percent: -1;
+    in property <bool> charging;
+    in property <bool> timing;
+    in property <bool> paused;
+    in property <string> timer-text: "25:00";
+    in property <int> timer-percent;
+    callback countdown(int);
+    callback pause;
+    callback navigate(int);
+    callback join;
+
+    private property <length> gap: 10*u;
+    private property <length> first: cards.length < 2 ? self.height :
+        cards[0] == 10 ? 100*u : cards[1] == 10 ? 74*u : (self.height - gap)/2;
+    for id[i] in root.cards: Rectangle {
+        x: 0; y: i == 0 ? 0px : root.first + root.gap;
+        width: parent.width; height: i == 0 ? root.first : parent.height - self.y;
+        if id == 10: FocusCard {
+            width: parent.width; height: parent.height;
+            u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+            timing: root.timing; paused: root.paused; percent: root.timer-percent;
+            timer-text: root.timer-text; countdown(m) => {root.countdown(m);}
+            pause => {root.pause();}
+        }
+        if id == 9 || id == 15: HomeCards {
+            width: parent.width; height: parent.height;
+            u: root.u; light: root.light; accent: root.accent; arabic: root.arabic;
+            cards: id == 9 ? [0] : [1];
+            power-label: root.power-label; power-detail: root.power-detail;
+            percent: root.percent; charging: root.charging;
+            meeting-title: root.meeting-title; meeting-detail: root.meeting-detail;
+            meeting-time: root.meeting-time; joinable: root.joinable;
+            calendar => {root.navigate(9);}
+            join => {root.join();}
+        }
+        if id == 2: Rectangle {
+            border-radius: 16*root.u;
+            background: root.light ? #e8e8eb : hit.has-hover ? #202025 : #161618;
+            Path {
+                x: root.arabic ? parent.width - 41*root.u : 17*root.u;
+                width: 23*root.u; height: 18*root.u; stroke: root.accent;
+                stroke-width: 1.6*root.u; stroke-line-join: round;
+                commands: "M2 13L6 5H18L22 13V18Q22 20 20 20H4Q2 20 2 18Z M2 13H8L10 16H14L16 13H22";
+            }
+            Text {
+                text: (root.arabic ? "الوارد" : "Inbox") + "   ·   " + root.unread;
+                font-size: 15*root.u; font-weight: 600; color: root.light ? #18181c : #efefef;
+                width: parent.width - 106*root.u; horizontal-alignment: root.arabic ? right : left;
+                vertical-alignment: center;
+            }
+            hit := TouchArea {
+                mouse-cursor: pointer; accessible-role: button; accessible-label: root.arabic ? "الوارد" : "Inbox";
+                clicked => {root.navigate(2);}
+            }
+        }
+    }
+}

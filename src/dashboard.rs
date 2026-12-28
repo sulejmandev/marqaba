@@ -79,6 +79,7 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_notifications((&value.notifications).into());
     ui.set_themes((&value.themes).into());
     ui.set_performance(value.performance.index());
+    ui.set_widgets((&value.widgets).into());
     ui.set_island_layout((&value.island_layout).into());
     ui.set_hotkeys((&value.hotkeys).into());
     ui.set_visibility((&value.visibility).into());
@@ -165,6 +166,7 @@ impl Editor {
         settings.notifications = ui.get_notifications().into();
         settings.themes = ui.get_themes().into();
         settings.performance = ui.get_performance().into();
+        settings.widgets = ui.get_widgets().into();
         settings.island_layout = ui.get_island_layout().into();
         settings.hotkeys = ui.get_hotkeys().into();
         settings.visibility = ui.get_visibility().into();

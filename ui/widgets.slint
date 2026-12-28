@@ -1,0 +1,380 @@
+// WidgetOptions can be imported by the island. Keep this page independent of controls.slint.
+export struct WidgetOptions {
+    primary: [int],
+    cards: [int],
+    shortcuts: [int],
+    adaptive: bool,
+}
+
+component Caption inherits Text {
+    in property <bool> arabic;
+    horizontal-alignment: arabic ? right : left;
+    vertical-alignment: center;
+    color: #ededed;
+    font-size: 13px;
+    overflow: elide;
+}
+
+component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> locked;
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> label;
+    callback toggle();
+
+    width: 40px;
+    Rectangle {
+        width: 32px; height: 18px; border-radius: 9px;
+        background: root.checked ? root.accent : hit.has-hover && !root.locked ? #646464 : #474747;
+        opacity: root.locked ? 0.55 : 1;
+        Rectangle {
+            x: root.checked != root.arabic ? 16px : 3px;
+            width: 13px; height: 13px; border-radius: 7px;
+            background: white;
+            animate x { duration: 120ms; easing: ease-out; }
+        }
+    }
+    hit := TouchArea {
+        enabled: !root.locked;
+        mouse-cursor: pointer;
+        accessible-role: checkbox;
+        accessible-label: root.label;
+        accessible-checked: root.checked;
+        clicked => { root.toggle(); }
+    }
+}
+
+component WidgetRow inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> label;
+    in property <int> slot: -1;
+    in property <int> count;
+    in property <bool> locked;
+    in property <bool> destination;
+    in property <bool> first-choice;
+    private property <bool> shown: slot >= 0;
+    callback toggle();
+    callback shift(int);
+    callback hover-slot(int);
+    callback release(bool);
+
+    border-radius: 5px;
+    background: destination ? accent.with-alpha(0.19) :
+        drag.has-hover && drag.enabled ? #2b2b2b : shown ? #212121 : transparent;
+    border-width: destination ? 1px : 0px;
+    border-color: accent;
+
+    if root.shown: Path {
+        x: root.arabic ? parent.width - 17px : 9px;
+        width: 8px; height: 12px;
+        viewbox-width: 8; viewbox-height: 12;
+        stroke-width: 2px; stroke-line-cap: round;
+        stroke: root.destination || drag.has-hover ? root.accent : #909090;
+        commands: "M1.5 1.5h0.2 M6.3 1.5h0.2 M1.5 6h0.2 M6.3 6h0.2 M1.5 10.5h0.2 M6.3 10.5h0.2";
+    }
+    Caption {
+        x: root.arabic ? 104px : 28px; width: parent.width - 132px;
+        arabic: root.arabic; text: root.label;
+        color: root.first-choice ? root.accent : root.shown ? #eee : #aaa;
+        font-weight: root.first-choice ? 650 : 450;
+    }
+    drag := TouchArea {
+        x: root.arabic ? 100px : 0; width: parent.width - 100px;
+        enabled: root.shown && root.count > 1;
+        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+        function track() {
+            let offset = round((self.mouse-y - self.pressed-y) / root.height);
+            root.hover-slot(clamp(root.slot + offset, 0, root.count - 1));
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.cancel {
+                root.release(false);
+            } else if event.button == PointerEventButton.left {
+                if event.kind == PointerEventKind.down {
+                    root.hover-slot(root.slot);
+                } else if event.kind == PointerEventKind.up {
+                    self.track();
+                    root.release(true);
+                }
+            }
+        }
+        moved => { if self.pressed { self.track(); } }
+    }
+    for delta[i] in [-1, 1]: Rectangle {
+        visible: root.shown;
+        x: root.arabic ? 72px - i * 29px : parent.width - 100px + i * 29px;
+        width: 28px; height: parent.height; border-radius: 5px;
+        background: hit.has-hover && hit.enabled ? #393939 : transparent;
+        Path {
+            width: 10px; height: 5px;
+            stroke: hit.enabled ? #ddd : #595959; stroke-width: 1.5px;
+            commands: i == 0 ? "M0 5L5 0L10 5" : "M0 0L5 5L10 0";
+        }
+        hit := TouchArea {
+            enabled: root.shown && root.slot + delta >= 0 && root.slot + delta < root.count;
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: root.label + " " + (i == 0
+                ? (root.arabic ? "نقل لأعلى" : "Move up")
+                : (root.arabic ? "نقل لأسفل" : "Move down"));
+            clicked => { root.shift(delta); }
+        }
+    }
+    Switch {
+        x: root.arabic ? 0 : parent.width - self.width;
+        height: parent.height;
+        checked: root.shown; locked: root.locked;
+        accent: root.accent; arabic: root.arabic; label: root.label;
+        toggle => { root.toggle(); }
+    }
+}
+
+component WidgetGroup inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <length> step;
+    in property <string> title;
+    in property <[string]> names;
+    in property <[int]> choices;
+    in property <[int]> ids;
+    in property <int> limit;
+    in property <bool> required;
+    callback edited([int]);
+
+    height: (choices.length + 1) * step;
+    private property <int> source: -1;
+    private property <int> target: -1;
+
+    // Keep the pointer's row stationary. Remap only the labels and preview
+    // until release, so a cancelled gesture never updates shared settings.
+    pure function display-id(i: int) -> int {
+        if source >= 0 && source < ids.length && target >= 0 && target < ids.length {
+            if i == target { return ids[source]; }
+            if i >= source && i < target { return ids[i + 1]; }
+            if i <= source && i > target { return ids[i - 1]; }
+        }
+        return ids[i];
+    }
+    pure function name-of(id: int) -> string {
+        return required && id == 16 ? (arabic ? "الألعاب والنظام" : "Games & system") : names[id];
+    }
+    pure function part(i: int) -> string {
+        if i >= ids.length { return ""; }
+        return (i == 0 ? "" : " · ") + name-of(display-id(i));
+    }
+    out property <string> summary: ids.length == 0 ? (arabic ? "مخفية" : "Hidden")
+        : part(0) + part(1) + part(2) + part(3) + part(4);
+
+    // At most five IDs are enabled. Always edit a fresh model, never the
+    // input shared with the island windows.
+    pure function contains(id: int) -> bool {
+        return (ids.length > 0 && ids[0] == id) || (ids.length > 1 && ids[1] == id)
+            || (ids.length > 2 && ids[2] == id) || (ids.length > 3 && ids[3] == id)
+            || (ids.length > 4 && ids[4] == id);
+    }
+    function copy-ids(dest: [int]) -> [int] {
+        if ids.length > 0 { dest.push(ids[0]); }
+        if ids.length > 1 { dest.push(ids[1]); }
+        if ids.length > 2 { dest.push(ids[2]); }
+        if ids.length > 3 { dest.push(ids[3]); }
+        if ids.length > 4 { dest.push(ids[4]); }
+        return dest;
+    }
+    function reorder(start: int, end: int) {
+        if start >= 0 && end >= 0 && start < ids.length && end < ids.length && start != end {
+            let next = copy-ids([]);
+            next.remove(start);
+            next.insert(end, ids[start]);
+            edited(next);
+        }
+    }
+
+    Caption {
+        y: 0; height: root.step; width: parent.width;
+        text: root.title; arabic: root.arabic; font-weight: 650; font-size: 14px;
+    }
+    Caption {
+        y: 0; height: root.step; width: parent.width;
+        arabic: !root.arabic; color: #aaa; font-size: 12px;
+        text: root.required ? (root.arabic ? "اسحب لتغيير الافتراضية" : "Drag to set the default")
+            : root.ids.length >= root.limit ? (root.arabic ? "أخفِ واحدة لإضافة أخرى" : "Hide one to add another")
+            : (root.arabic ? "حتى " : "Up to ") + root.limit;
+    }
+
+    VerticalLayout {
+        x: 0; y: root.step; width: parent.width; height: parent.height - root.step;
+        for i in root.ids.length: WidgetRow {
+            height: root.step; accent: root.accent; arabic: root.arabic;
+            slot: i; count: root.ids.length;
+            label: root.name-of(root.display-id(i));
+            locked: root.required && self.count == 1;
+            first-choice: root.required && i == 0;
+            destination: root.target == i;
+            hover-slot(pos) => { root.source = i; root.target = pos; }
+            release(commit) => {
+                let end = root.target;
+                root.source = -1;
+                root.target = -1;
+                if commit { root.reorder(i, end); }
+            }
+            shift(delta) => { root.reorder(i, i + delta); }
+            toggle => {
+                if !self.locked {
+                    let next = root.copy-ids([]);
+                    next.remove(i);
+                    root.edited(next);
+                }
+            }
+        }
+        for id in root.choices: WidgetRow {
+            visible: !root.contains(id);
+            height: self.visible ? root.step : 0px;
+            label: root.name-of(id); arabic: root.arabic; accent: root.accent;
+            locked: root.ids.length >= root.limit;
+            toggle => {
+                if !self.locked {
+                    let next = root.copy-ids([]);
+                    next.push(id);
+                    root.edited(next);
+                }
+            }
+        }
+    }
+}
+
+component PreviewSection inherits Rectangle {
+    in property <bool> arabic;
+    in property <color> accent;
+    in property <string> title;
+    in property <string> summary;
+    in property <string> glyph;
+
+    Path {
+        x: root.arabic ? parent.width - 27px : 12px;
+        y: 12px; width: 15px; height: 15px;
+        viewbox-width: 24; viewbox-height: 24;
+        stroke: root.accent; stroke-width: 1.4px; stroke-line-join: round;
+        commands: root.glyph;
+    }
+    Caption {
+        x: root.arabic ? 12px : 34px; y: 9px;
+        width: parent.width - 46px; height: 20px;
+        text: root.title; arabic: root.arabic; color: #bbb; font-size: 12px;
+    }
+    Caption {
+        x: 12px; y: 32px; width: parent.width - 24px; height: parent.height - 38px;
+        vertical-alignment: top; wrap: word-wrap; font-weight: 550;
+        text: root.summary; arabic: root.arabic;
+    }
+}
+
+export component WidgetSettings inherits Rectangle {
+    in property <WidgetOptions> options: defaults();
+    in property <bool> arabic;
+    in property <color> accent: #ff7428;
+    callback change(WidgetOptions);
+
+    min-width: 610px;
+    min-height: 444px;
+    pure function defaults() -> WidgetOptions {
+        return {
+            primary: [7, 1, 14, 16, 2], cards: [10, 9],
+            shortcuts: [3, 4, 17, 10], adaptive: true,
+        };
+    }
+    // Indexed by the same stable navigation IDs used by the island.
+    private property <[string]> names: arabic
+        ? ["", "الموسيقى", "الوارد", "الحافظة", "الملفات", "مساحة العمل", "المرآة", "المهام",
+           "", "التقويم", "التركيز", "", "", "", "المطوّر", "الطاقة", "النظام", "الصوت"]
+        : ["", "Music", "Inbox", "Clipboard", "Files", "Workspace", "Mirror", "Tasks",
+           "", "Calendar", "Focus", "", "", "", "Developer", "Power", "System", "Sound"];
+
+    private property <length> step: (self.height - preview.height - 6px) / 13;
+    private property <length> column: (self.width - 24px) / 2;
+    private property <length> leading: arabic ? column + 24px : 0px;
+
+    preview := Rectangle {
+        x: 0; y: 0; width: parent.width; height: clamp(parent.height * 0.17, 80px, 96px);
+        border-radius: 10px; background: #101010;
+        border-width: 1px; border-color: #323232;
+        PreviewSection {
+            width: parent.width * 0.38; x: root.arabic ? parent.width - self.width : 0;
+            arabic: root.arabic; accent: root.accent;
+            title: root.arabic ? "ترتيب العرض" : "Display order";
+            glyph: "M3 4H21V20H3Z M3 9H21 M9 9V20";
+            summary: primary.summary;
+        }
+        PreviewSection {
+            width: parent.width * 0.24;
+            arabic: root.arabic; accent: root.accent;
+            title: root.arabic ? "على الجانب" : "On the side";
+            glyph: "M3 3H21V10H3Z M3 14H21V21H3Z";
+            summary: cards.summary;
+        }
+        PreviewSection {
+            width: parent.width * 0.38; x: root.arabic ? 0 : parent.width - self.width;
+            arabic: root.arabic; accent: root.accent;
+            title: root.arabic ? "الشريط السفلي" : "Bottom bar";
+            glyph: "M3 4H21V20H3Z M3 14H21 M9 14V20 M15 14V20";
+            summary: favorites.summary;
+        }
+        for fraction in [0.38, 0.62]: Rectangle {
+            x: parent.width * fraction; width: 1px; height: parent.height - 26px;
+            background: #303030;
+        }
+    }
+    primary := WidgetGroup {
+        x: root.leading; y: preview.height + 6px; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "الرئيسية" : "Primary";
+        names: root.names; choices: [7, 1, 14, 16, 2]; ids: root.options.primary;
+        required: true; limit: 5;
+        edited(next) => {
+            root.change({ primary: next, cards: root.options.cards,
+                shortcuts: root.options.shortcuts, adaptive: root.options.adaptive });
+        }
+    }
+    cards := WidgetGroup {
+        x: root.leading; y: primary.y + primary.height; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "بطاقات جانبية" : "Sidebar cards";
+        names: root.names; choices: [10, 9, 15, 2]; ids: root.options.cards;
+        limit: 2;
+        edited(next) => {
+            root.change({ primary: root.options.primary, cards: next,
+                shortcuts: root.options.shortcuts, adaptive: root.options.adaptive });
+        }
+    }
+    favorites := WidgetGroup {
+        x: root.arabic ? 0 : root.column + 24px; y: primary.y; width: root.column;
+        arabic: root.arabic; accent: root.accent; step: root.step;
+        title: root.arabic ? "المفضّلة" : "Favorites";
+        names: root.names; choices: [3, 4, 17, 10, 2, 6, 7, 9, 5, 16, 14, 1];
+        ids: root.options.shortcuts; limit: 4;
+        edited(next) => {
+            root.change({ primary: root.options.primary, cards: root.options.cards,
+                shortcuts: next, adaptive: root.options.adaptive });
+        }
+    }
+
+    Rectangle {
+        x: root.leading; y: cards.y + cards.height; width: root.column; height: 2 * root.step;
+        Rectangle { y: 0; height: 1px; background: #333; }
+        Rectangle {
+            x: root.arabic ? 0 : parent.width - self.width; width: 74px; height: 30px;
+            border-radius: 6px; border-width: 1px; border-color: #414141;
+            background: reset.pressed ? #373737 : reset.has-hover ? #2b2b2b : #191919;
+            Caption {
+                horizontal-alignment: center;
+                text: root.arabic ? "استعادة" : "Reset";
+            }
+            reset := TouchArea {
+                mouse-cursor: pointer; accessible-role: button;
+                accessible-label: root.arabic ? "استعادة الإعدادات الافتراضية" : "Reset all widgets";
+                clicked => { root.change(root.defaults()); }
+            }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import { WidgetSettings, WidgetOptions } from "widgets.slint";
 import { SettingsSearch, SearchResult } from "search.slint";
 import { BackupSettings } from "backup.slint";
 import { PerformanceSettings } from "performance.slint";
@@ -33,6 +34,7 @@ export component Dashboard inherits Window {
     preferred-width: 1024px; preferred-height: 668px;
     min-width: 740px; min-height: 576px;
     background: #181818;
+    in-out property <WidgetOptions> widgets;
     in-out property <IslandLayoutView> island-layout;
     in-out property <bool> arabic: true;
     in property <string> hotkey-error;
@@ -68,7 +70,7 @@ export component Dashboard inherits Window {
                 IslandTab.assistant : id == "behavior" ? IslandTab.behavior : IslandTab.appearance;
             root.page = Page.island;
         } else {
-            root.page = id == "overview" ? Page.overview : id == "layout" ? Page.layout :
+            root.page = id == "overview" ? Page.overview : id == "widgets" ? Page.widgets : id == "layout" ? Page.layout :
                 id == "displays" ? Page.displays : id == "visibility" ? Page.visibility :
                 id == "shortcuts" ? Page.shortcuts : id == "about" ? Page.about :
                 id == "preview" ? Page.preview : id == "themes" ? Page.themes :
@@ -114,7 +116,8 @@ export component Dashboard inherits Window {
     private property <string> page-title:
         page == Page.overview ? (arabic ? "نظرة عامة" : "Overview") :
         page == Page.island ? (arabic ? "إعدادات الجزيرة" : "Island settings") :
-        page == Page.layout ? (arabic ? "تخطيط الجزيرة" : "Island layout") :
+        page == Page.widgets ? (arabic ? "الأدوات" : "Widgets") :
+        page == Page.layout ? (arabic ? "قائمة المزيد" : "More menu") :
         page == Page.displays ? (arabic ? "الشاشات" : "Displays") :
         page == Page.visibility ? (arabic ? "الظهور" : "Visibility") :
         page == Page.shortcuts ? (arabic ? "الاختصارات" : "Shortcuts") :
@@ -289,6 +292,11 @@ export component Dashboard inherits Window {
                 open-displays => {root.page = Page.displays;}
                 pause(minutes) => {root.pause(minutes);}
             }
+            if root.page == Page.widgets: WidgetSettings {
+                width: rows.width; height: rows.height - 10px;
+                arabic: root.arabic; accent: root.accent; options: root.widgets;
+                change(next) => {root.widgets = next; root.updated();}
+            }
             if root.page == Page.layout: LayoutEditor {
                 width: rows.width; height: rows.height;
                 arabic: root.arabic; accent: root.accent; layout: root.island-layout;
@@ -328,7 +336,7 @@ export component Dashboard inherits Window {
             if root.page == Page.preview: LivePreview {
                 width: rows.width; height: rows.height;
                 arabic: root.arabic; accent: root.accent; assistant: root.assistant;
-                appearance: root.appearance; island-layout: root.island-layout; clock: root.clock;
+                appearance: root.appearance; widgets: root.widgets; clock: root.clock;
                 size-pct: root.size-pct; menu-size: root.menu-size; transparency: root.transparency; notch: root.notch;
                 motion: root.motion && root.performance != 0; position-index: root.position-index; gap: root.gap;
             }
