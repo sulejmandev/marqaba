@@ -12,6 +12,7 @@ slint::slint! {
     export { NotificationOptions } from "ui/notifications.slint";
     export { ThemeEntry, ThemeList } from "ui/themes.slint";
     export { SearchResult } from "ui/search.slint";
+    export { TaskItem } from "ui/tasks.slint";
     export { Dashboard } from "ui/dashboard.slint";
 }
 mod activity;
@@ -36,6 +37,7 @@ mod power;
 mod search;
 mod settings;
 mod startup;
+mod tasks;
 mod themes;
 mod tray;
 mod visibility;
@@ -196,6 +198,11 @@ impl Host {
         configure(&ui, settings);
         ui.set_clock(clock());
         agenda::bind(&ui);
+        tasks::bind(&ui);
+        let tasks_tx = commands.clone();
+        ui.on_tasks_changed(move || {
+            let _ = tasks_tx.try_send(Command::TasksChanged);
+        });
         let changes = commands.clone();
         ui.on_agenda_changed(move || {
             let _ = changes.try_send(Command::AgendaChanged);
@@ -272,7 +279,7 @@ impl Host {
                 {
                     match &event.logical_key {
                         Key::Named(NamedKey::Escape) if ui.get_expanded() => ui.invoke_toggle(),
-                        _ if ui.get_expanded() && matches!(ui.get_page(), 3 | 7 | 9) => {
+                        _ if ui.get_expanded() && matches!(ui.get_page(), 0 | 3 | 7 | 9) => {
                             return EventResult::Propagate;
                         }
                         Key::Named(NamedKey::Enter | NamedKey::Space) => ui.invoke_toggle(),

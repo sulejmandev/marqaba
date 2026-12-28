@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 pub enum Command {
     Ready,
     AgendaChanged,
+    TasksChanged,
     TestNotification,
     Tray(crate::tray::Action),
     AssistantSettings,
@@ -70,6 +71,13 @@ impl Desktop {
     fn process(&mut self, command: Command) {
         match command {
             Command::Shortcut(action) => self.shortcut(action),
+            Command::TasksChanged => {
+                if self.hosts.len() > 1 {
+                    for host in &self.hosts {
+                        crate::tasks::reload(&host.ui);
+                    }
+                }
+            }
             Command::AgendaChanged => {
                 for host in &self.hosts {
                     crate::agenda::reload(&host.ui);
