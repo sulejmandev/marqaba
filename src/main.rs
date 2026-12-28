@@ -23,6 +23,7 @@ mod appearance;
 mod audio;
 mod backup;
 mod behavior;
+mod capsule;
 mod context;
 mod dashboard;
 mod desktop;
@@ -41,6 +42,7 @@ mod placement;
 mod power;
 mod search;
 mod settings;
+mod signals;
 mod startup;
 mod tasks;
 mod themes;
@@ -142,6 +144,7 @@ fn animate(ui: &Island, animation: &Rc<Timer>, opening: bool) {
 }
 
 struct Host {
+    deck: Rc<std::cell::RefCell<capsule::Deck>>,
     display_id: String,
     hidden: bool,
     #[cfg(windows)]
@@ -327,6 +330,7 @@ impl Host {
         ui.show()?;
 
         Ok(Self {
+            deck: capsule::Deck::bind(&ui),
             display_id: String::new(),
             hidden: false,
             #[cfg(windows)]

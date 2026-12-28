@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc, time::Instant};
 pub enum Command {
     Ready,
     AgendaChanged,
+    Signals(Vec<crate::signals::Signal>),
     TasksChanged,
     TestNotification,
     Tray(crate::tray::Action),
@@ -19,6 +20,8 @@ pub enum Command {
 struct Desktop {
     commands: async_channel::Sender<Command>,
     panel: dashboard::Panel,
+    signals: Vec<crate::signals::Signal>,
+    sample: std::sync::mpsc::SyncSender<()>,
     tray: Option<crate::tray::Tray>,
     settings: Settings,
     allow_migration: bool,
@@ -77,6 +80,10 @@ impl Desktop {
                         crate::tasks::reload(&host.ui);
                     }
                 }
+            }
+            Command::Signals(next) => {
+                self.signals = next;
+                self.refresh_capsules();
             }
             Command::AgendaChanged => {
                 for host in &self.hosts {
@@ -277,6 +284,14 @@ impl Desktop {
         }
     }
 
+    fn refresh_capsules(&self) {
+        for host in &self.hosts {
+            if !host.hidden && !host.ui.get_expanded() {
+                host.deck.borrow_mut().refresh(&host.ui, &self.signals);
+            }
+        }
+    }
+
     fn tick(&mut self) {
         // Device enumeration is much costlier than checking visibility and launch requests.
         if self
@@ -286,6 +301,13 @@ impl Desktop {
             self.refresh(false);
         }
         self.update_visibility();
+        if self
+            .hosts
+            .iter()
+            .any(|host| !host.hidden && !host.ui.get_expanded())
+        {
+            let _ = self.sample.try_send(());
+        }
         let time = crate::clock();
         let context = if self.settings.widgets.adaptive
             && !self.paused
@@ -306,6 +328,7 @@ impl Desktop {
                 crate::agenda::refresh(&host.ui);
             }
         }
+        self.refresh_capsules();
     }
 }
 
@@ -321,6 +344,24 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         Settings::default()
     });
     let (commands, events) = async_channel::unbounded();
+    // Share one bounded reader across all displays. A slow filesystem cannot block UI input.
+    let (sample, requests) = std::sync::mpsc::sync_channel(1);
+    let sender = commands.clone();
+    std::thread::Builder::new()
+        .name("capsule-sources".into())
+        .spawn(move || {
+            let mut last = Vec::new();
+            while requests.recv().is_ok() {
+                let next = crate::signals::read();
+                if next != last {
+                    last.clone_from(&next);
+                    if sender.try_send(Command::Signals(next)).is_err() {
+                        break;
+                    }
+                }
+            }
+        })?;
+    let _ = sample.try_send(());
     let first = Host::new(&settings, commands.clone())?;
     let sender = commands.clone();
     let mut shortcuts = crate::hotkeys::Manager::new(move |key| {
@@ -330,6 +371,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let performance = settings.performance;
     let app = Rc::new(RefCell::new(Desktop {
         tray: None,
+        signals: Vec::new(),
+        sample,
         commands,
         panel: dashboard::Panel::default(),
         settings,

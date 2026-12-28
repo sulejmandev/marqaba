@@ -275,6 +275,9 @@ export component Island inherits Window {
     in property <int> frame-ms: 16;
     in property <int> animation-ms: 210;
     callback configure-behavior(BehaviorOptions);
+    in property <string> capsule-title;
+    in property <string> capsule-detail;
+    in property <int> capsule-state;
     callback cycle-capsule;
     callback toggle;
     callback settings;
@@ -316,11 +319,7 @@ export component Island inherits Window {
         bar := IslandBar {
             visible: root.progress < 0.8 && root.notice == "";
             opacity: max(0, 1 - root.progress * 1.7);
-            title: root.meeting-soon ? root.meeting-title :
-                root.media-playing ? root.media-title : root.arabic ? "مرقبة" : "Marqaba";
-            detail: root.meeting-soon ? root.meeting-detail :
-                root.media-playing ? root.media-artist : root.date-label + "  ·  " + root.clock;
-            state: root.media-playing && !root.meeting-soon ? 5 : 0;
+            title: root.capsule-title; detail: root.capsule-detail; state: root.capsule-state;
             width: surface.content-width; height: surface.compact-height; y: 0;
             u: root.u; accent: root.accent; assistant: root.assistant;
             motion: root.motion && !root.suspended && !root.expanded;
