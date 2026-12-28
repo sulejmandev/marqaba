@@ -278,7 +278,7 @@ export component Island inherits Window {
     in property <string> capsule-title;
     in property <string> capsule-detail;
     in property <int> capsule-state;
-    callback cycle-capsule;
+    callback cycle-capsule(int);
     callback edit-capsule;
     in property <bool> capsule-music;
     callback toggle;
@@ -309,8 +309,15 @@ export component Island inherits Window {
         capsule-hit := TouchArea {
             width: surface.content-width; y: 0; height: root.expanded ? 52*root.unit : surface.compact-height;
             mouse-cursor: pointer;
-            clicked => {
-                if root.expanded {root.toggle();} else {root.cycle-capsule();}
+            accessible-role: button;
+            accessible-label: root.expanded ? (root.arabic ? "طيّ الجزيرة" : "Collapse island")
+                : (root.arabic ? "فتح الجزيرة" : "Expand island");
+            accessible-action-default => {root.toggle();}
+            clicked => {root.toggle();}
+            scroll-event(event) => {
+                if root.expanded || event.delta-y == 0px {return reject;}
+                root.cycle-capsule(event.delta-y < 0px ? 1 : -1);
+                return accept;
             }
             pointer-event(event) => {
                 if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {

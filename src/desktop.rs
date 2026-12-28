@@ -67,6 +67,8 @@ impl Desktop {
                     host.ui.invoke_toggle();
                 }
             }
+            Action::Next if !host.ui.get_expanded() => host.ui.invoke_cycle_capsule(1),
+            Action::Previous if !host.ui.get_expanded() => host.ui.invoke_cycle_capsule(-1),
             Action::Next => host.ui.invoke_next_activity(),
             Action::Previous => host.ui.invoke_previous_activity(),
         }

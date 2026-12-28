@@ -143,15 +143,21 @@ impl Deck {
         let deck = Rc::new(RefCell::new(Self::default()));
         let weak = ui.as_weak();
         let view = deck.clone();
-        ui.on_cycle_capsule(move || {
+        ui.on_cycle_capsule(move |direction| {
             let mut view = view.borrow_mut();
             if !view.cards.is_empty() {
-                view.selected = (view.selected + 1) % view.cards.len();
+                view.cycle(direction);
                 view.paint(&weak.unwrap());
             }
         });
         deck.borrow_mut().refresh(ui, &[], sources);
         deck
+    }
+    fn cycle(&mut self, direction: i32) {
+        let len = self.cards.len();
+        if len > 0 {
+            self.selected = (self.selected + if direction < 0 { len - 1 } else { 1 }) % len;
+        }
     }
     fn paint(&self, ui: &Island) {
         let item = &self.cards[self.selected];
@@ -186,6 +192,22 @@ impl Deck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cycling_wraps_both_ways_without_expanding() {
+        let mut deck = Deck::default();
+        deck.cycle(-1);
+        deck.replace(vec![
+            card("a", "A", "", 0),
+            card("b", "B", "", 0),
+            card("c", "C", "", 0),
+        ]);
+        deck.cycle(-1);
+        assert_eq!(deck.selected, 2);
+        deck.cycle(1);
+        assert_eq!(deck.selected, 0);
+        deck.cycle(1);
+        assert_eq!(deck.selected, 1);
+    }
     #[test]
     fn background_refresh_preserves_selection_except_for_new_priority() {
         let list = |s| {

@@ -151,7 +151,7 @@ export component CapsuleSettings inherits Rectangle {
         x: root.arabic ? 238px : 0; y: 24px; width: parent.width - 238px; height: 22px;
         arabic: root.arabic; color: #b4b4b4;
         text: root.full ? (root.arabic ? "احذف بطاقة لإضافة أخرى." : "Delete a card to add another.")
-            : root.arabic ? "الأعلى أولًا. اضغط على الكبسولة للتبديل." : "Top source first. Click the capsule to cycle.";
+            : root.arabic ? "اضغط للفتح ومرّر لتبديل البطاقات." : "Click to expand. Scroll to cycle cards.";
     }
     Action {
         x: root.arabic ? add.width + 8px : add.x - self.width - 8px; y: 5px;
