@@ -1,5 +1,6 @@
 import { Choice, Label } from "controls.slint";
-import { Assistant, Companion, IslandBar } from "island.slint";
+import { Assistant, Companion } from "companion.slint";
+import { CompactBar } from "compact.slint";
 import { WidgetOptions } from "widgets.slint";
 import { TaskCard } from "tasks.slint";
 import { SystemCard } from "system-card.slint";
@@ -149,7 +150,7 @@ export component LivePreview inherits Rectangle {
                 ? parent.width - self.width - inset : (parent.width - self.width) / 2;
             y: stage.offset * stage.fit;
 
-            bar := IslandBar {
+            bar := CompactBar {
                 visible: !root.expanded;
                 width: surface.content-width; u: surface.u; light: surface.light;
                 assistant: root.assistant; motion: root.motion && !root.expanded;

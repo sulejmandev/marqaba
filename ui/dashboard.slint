@@ -15,7 +15,8 @@ import { AppearanceSettings } from "appearance.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
 import { BehaviorSettings } from "behavior.slint";
-import { Assistant, IslandBar } from "island.slint";
+import { Assistant } from "companion.slint";
+import { CompactBar } from "compact.slint";
 import { Button, Choice, Label, SettingRow, RangeControl,
     AssistantPicker, MotionToggle } from "controls.slint";
 import { Navigation, Page, Tabs, IslandTab } from "navigation.slint";
@@ -478,7 +479,7 @@ export component Dashboard inherits Window {
                         y: root.notch ? 0px : min(parent.height - self.height, root.gap * 0.92px);
                         x: 16px + root.position-index * (parent.width - self.width - 32px) / 2;
                         width: self.compact-width + 2 * self.shoulder; height: self.compact-height;
-                        island-bar := IslandBar {
+                        island-bar := CompactBar {
                             width: surface.content-width; u: surface.u; light: surface.light;
                             assistant: root.assistant; motion: root.motion && root.performance != 0;
                             height: surface.compact-height; accent: root.accent; arabic: root.arabic;

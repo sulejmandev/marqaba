@@ -1,4 +1,4 @@
-import { CapsuleBot } from "bot.slint";
+import { Assistant, Companion } from "companion.slint";
 
 // One two-line status at a time. Only the bot animates.
 export component CompactBar inherits Rectangle {
@@ -6,7 +6,8 @@ export component CompactBar inherits Rectangle {
     in property <bool> arabic;
     in property <bool> light;
     in property <bool> motion;
-    in property <bool> hide-bot;
+    in property <Assistant> assistant;
+    private property <bool> hide-bot: assistant == Assistant.hidden;
     in property <bool> pressed;
     in property <color> accent;
     in property <string> title;
@@ -24,8 +25,9 @@ export component CompactBar inherits Rectangle {
         : light ? #51545d : #b8b8c3;
     accessible-role: text;
     accessible-label: title + " " + detail;
-    if !root.hide-bot: CapsuleBot {
-        u: root.bot-size / 45;
+    if !root.hide-bot: Companion {
+        style: root.assistant;
+        width: root.bot-size; height: self.width;
         x: root.arabic ? parent.width - self.width - (parent.height - self.height)/2 : (parent.height - self.height)/2;
         light: root.light; motion: root.motion; pressed: root.pressed; state: root.state; accent: root.accent;
     }

@@ -16,100 +16,7 @@ import { BehaviorOptions } from "behavior-options.slint";
 import { CompactBar } from "compact.slint";
 import { ActivityView, ActivityDetails } from "activity.slint";
 
-@rust-attr(derive(serde::Serialize, serde::Deserialize))
-@rust-attr(serde(rename_all = "lowercase"))
-export enum Assistant { mark, eyes, pulse, hidden }
-
-export component MarqabaMark inherits Rectangle {
-    in property <color> accent;
-    in property <bool> blink;
-    in property <float> gaze: 1;
-    width: 36px;
-    height: self.width * 84 / 125;
-    background: transparent;
-
-    Path {
-        width: parent.width; height: parent.height;
-        commands: "M0 84 Q-1 84 0 82 L9 62 Q10 60 12 60 C24 59 27 48 35 32 C45 12 59 0 80 0 C106 0 125 18 125 45 L125 80 Q125 84 121 84 H86 C66 84 53 80 43 70 C34 80 22 84 0 84Z";
-        fill: root.accent;
-    }
-    Rectangle {
-        x: root.width * 0.435;
-        y: root.height * 0.375;
-        width: root.width * 0.412;
-        height: root.height * 0.274;
-        border-radius: self.height / 2;
-        background: #101416;
-        Rectangle {
-            width: root.width * 0.112;
-            height: root.blink ? 1px : self.width;
-            x: (parent.width - self.width) / 2 + parent.width * 0.246 * root.gaze;
-            y: (parent.height - self.height) / 2;
-            border-radius: self.height / 2;
-            background: #fff2cf;
-            animate height { duration: 65ms; }
-            animate x { duration: 170ms; easing: ease-out; }
-        }
-    }
-}
-
-export component Companion inherits Rectangle {
-    in property <Assistant> style;
-    in property <color> accent;
-    in property <bool> motion;
-    in property <length> u: 1px;
-    width: 36 * u;
-    height: 26 * u;
-    background: transparent;
-
-    private property <bool> moving: motion && style != Assistant.hidden;
-    private property <bool> blink;
-    private property <bool> glance;
-    Timer {
-        running: root.moving;
-        interval: root.style == Assistant.pulse ? 2300ms : 4800ms;
-        triggered => {
-            root.blink = true;
-            root.glance = !root.glance;
-        }
-    }
-    Timer {
-        running: root.blink && root.moving;
-        interval: 145ms;
-        triggered => { root.blink = false; }
-    }
-    if style == Assistant.mark: MarqabaMark {
-        width: parent.width;
-        accent: root.accent;
-        blink: root.moving && root.blink;
-        gaze: root.moving && root.glance ? -1 : 1;
-    }
-    if style == Assistant.eyes: Rectangle {
-        background: transparent;
-        for side in [0,1]: Rectangle {
-            width: 6*root.u;
-            height: (root.moving && root.blink ? 2 : 15)*root.u;
-            x: (8 + side*14 + (root.moving && root.glance ? -2 : 0))*root.u;
-            y: (parent.height - self.height)/2;
-            border-radius: self.width/2;
-            background: root.accent;
-            animate height {duration: 65ms;}
-            animate x {duration: 170ms; easing: ease-out;}
-        }
-    }
-    if style == Assistant.pulse: Rectangle {
-        background: transparent;
-        for level[i] in [7, 14, 21, 12, 7]: Rectangle {
-            width: 3.5*root.u;
-            height: (root.moving && root.blink ? 5 : level)*root.u;
-            x: (3 + i*6.5)*root.u;
-            y: (parent.height - self.height)/2;
-            border-radius: self.width/2;
-            background: root.accent;
-            animate height {duration: 130ms; easing: ease-in-out;}
-        }
-    }
-}
+import { Assistant, Companion } from "companion.slint";
 
 export component Action inherits Rectangle {
     in property <string> label;
@@ -125,11 +32,6 @@ export component Action inherits Rectangle {
         font-size: root.font; font-weight: 600;
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.activate(); } }
-}
-
-export component IslandBar inherits CompactBar {
-    in property <Assistant> assistant;
-    hide-bot: assistant == Assistant.hidden;
 }
 
 export component Island inherits Window {
@@ -325,7 +227,7 @@ export component Island inherits Window {
                 }
             }
         }
-        bar := IslandBar {
+        bar := CompactBar {
             visible: root.progress < 0.8 && root.notice == "";
             opacity: max(0, 1 - root.progress * 1.7);
             pressed: capsule-hit.pressed;
@@ -351,6 +253,7 @@ export component Island inherits Window {
                 border-bottom-left-radius: 11*root.unit; border-bottom-right-radius: 11*root.unit;
                 if root.assistant != Assistant.hidden: Companion {
                     u: 0.54*root.unit; style: root.assistant; accent: root.accent; motion: root.motion;
+                    state: root.capsule-state; light: surface.light;
                 }
                 if root.assistant == Assistant.hidden: Text {
                     text: root.clock; font-size: 11*root.unit; color: surface.light ? #333 : #bbb;

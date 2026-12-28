@@ -1,0 +1,129 @@
+import { CapsuleBot } from "bot.slint";
+
+@rust-attr(derive(serde::Serialize, serde::Deserialize))
+@rust-attr(serde(rename_all = "lowercase"))
+export enum Assistant { mark, eyes, pulse, hidden, robot }
+
+export component MarqabaMark inherits Rectangle {
+    in property <color> accent: #ff7428;
+    in property <bool> motion: true;
+    in property <bool> blink;
+    in property <float> gaze: 1;
+    in property <float> lift;
+    in property <float> openness: 1;
+    private property <length> eye-offset: self.height * 0.041 * lift;
+    animate eye-offset { duration: root.motion ? 170ms : 0ms; easing: ease-out; }
+    width: 36px;
+    height: self.width * 84 / 125;
+    background: transparent;
+
+    Path {
+        width: parent.width; height: parent.height;
+        commands: "M0 84 Q-1 84 0 82 L9 62 Q10 60 12 60 C24 59 27 48 35 32 C45 12 59 0 80 0 C106 0 125 18 125 45 L125 80 Q125 84 121 84 H86 C66 84 53 80 43 70 C34 80 22 84 0 84Z";
+        fill: root.accent;
+    }
+    Rectangle {
+        x: root.width * 0.435;
+        y: root.height * 0.375;
+        width: root.width * 0.412;
+        height: root.height * 0.274;
+        border-radius: self.height / 2;
+        background: #101416;
+        Rectangle {
+            width: root.width * 0.112;
+            height: root.blink ? min(1px, self.width) : self.width * root.openness;
+            x: (parent.width - self.width) / 2 + parent.width * 0.246 * root.gaze;
+            y: (parent.height - self.height) / 2 - root.eye-offset;
+            border-radius: self.height / 2;
+            background: #fff2cf;
+            animate height { duration: root.motion ? 65ms : 0ms; }
+            animate x { duration: root.motion ? 170ms : 0ms; easing: ease-out; }
+        }
+    }
+}
+
+export component Companion inherits Rectangle {
+    in property <Assistant> style;
+    in property <color> accent: #ff7428;
+    in property <bool> motion;
+    in property <int> state: 0;
+    in property <bool> light: false;
+    in property <bool> pressed: false;
+    in property <length> u: 1px;
+    width: 36 * u;
+    height: 26 * u;
+    background: transparent;
+
+    private property <length> unit: min(self.width / 36, self.height / 26);
+    private property <bool> moving: motion && style != Assistant.hidden && style != Assistant.robot;
+    private property <bool> blink;
+    private property <bool> glance;
+    // Match CapsuleBot's state codes. Only the eye moves inside the mark.
+    private property <bool> thinking: style == Assistant.mark && state == 1;
+    private property <bool> working: style == Assistant.mark && state == 2;
+    private property <bool> listening: style == Assistant.mark && state == 5;
+    changed state => {
+        if root.moving && root.style == Assistant.mark { root.blink = true; }
+    }
+    changed moving => {
+        if !root.moving { root.blink = false; root.glance = false; }
+    }
+    Timer {
+        running: root.moving;
+        interval: root.thinking ? 1100ms : root.working ? 720ms : root.listening ? 1400ms
+            : root.style == Assistant.pulse ? 2300ms : 4800ms;
+        triggered => {
+            root.glance = !root.glance;
+            if root.glance || !(root.thinking || root.working || root.listening) { root.blink = true; }
+        }
+    }
+    Timer {
+        running: root.blink && root.moving;
+        interval: 145ms;
+        triggered => { root.blink = false; }
+    }
+    if style == Assistant.mark: MarqabaMark {
+        width: 36 * root.unit;
+        accent: root.accent;
+        motion: root.motion;
+        blink: root.moving && (root.blink || root.pressed);
+        gaze: root.state == 3 || root.state == 4 || root.state == 6 ? 0
+            : root.listening ? (root.glance ? -0.35 : 0.35)
+            : root.glance ? -1 : 1;
+        lift: root.thinking || root.state == 4 ? 1 : root.working || root.state == 6 ? -1 : 0;
+        openness: root.state == 3 ? 1.3 : root.state == 6 ? 0.5 : root.working ? 0.8 : 1;
+    }
+    if style == Assistant.robot: CapsuleBot {
+        u: min(parent.width, parent.height) / 45;
+        accent: root.accent;
+        motion: root.motion;
+        state: root.state;
+        light: root.light;
+        pressed: root.pressed;
+    }
+    if style == Assistant.eyes: Rectangle {
+        background: transparent;
+        for side in [0,1]: Rectangle {
+            width: 6*root.unit;
+            height: (root.moving && root.blink ? 2 : 15)*root.unit;
+            x: (parent.width - 20*root.unit)/2 + (side*14 + (root.moving && root.glance ? -2 : 0))*root.unit;
+            y: (parent.height - self.height)/2;
+            border-radius: self.width/2;
+            background: root.accent;
+            animate height {duration: root.motion ? 65ms : 0ms;}
+            animate x {duration: root.motion ? 170ms : 0ms; easing: ease-out;}
+        }
+    }
+    if style == Assistant.pulse: Rectangle {
+        background: transparent;
+        for level[i] in [7, 14, 21, 12, 7]: Rectangle {
+            width: 3.5*root.unit;
+            height: (root.moving && root.blink ? 5 : level)*root.unit;
+            x: (parent.width - self.width)/2 + (i - 2)*6.5*root.unit;
+            y: (parent.height - self.height)/2;
+            border-radius: self.width/2;
+            background: root.accent;
+            animate height {duration: root.motion ? 130ms : 0ms; easing: ease-in-out;}
+        }
+    }
+}

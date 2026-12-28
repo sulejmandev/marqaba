@@ -5,7 +5,8 @@ slint::slint! {
     export { IslandLayoutView } from "ui/island-layout.slint";
     export { Material, SurfaceStyle } from "ui/surface.slint";
     export { ActivityView } from "ui/activity.slint";
-    export { Assistant, Island } from "ui/island.slint";
+    export { Assistant } from "ui/companion.slint";
+    export { Island } from "ui/island.slint";
     export { BehaviorOptions } from "ui/behavior-options.slint";
     export { VisibilityOptions } from "ui/visibility.slint";
     export { HotkeyOptions } from "ui/hotkeys.slint";

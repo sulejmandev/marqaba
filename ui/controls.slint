@@ -1,4 +1,4 @@
-import { Assistant, Companion } from "island.slint";
+import { Assistant, Companion } from "companion.slint";
 
 export component Label inherits Text {
     in property <bool> arabic;
@@ -264,19 +264,20 @@ export component AssistantPicker inherits Rectangle {
     background: transparent;
     for option[i] in [
         { kind: Assistant.mark, label: root.arabic ? "الميم" : "Mark" },
+        { kind: Assistant.robot, label: root.arabic ? "روبوت" : "Robot" },
         { kind: Assistant.eyes, label: root.arabic ? "عيون" : "Eyes" },
         { kind: Assistant.pulse, label: root.arabic ? "نبض" : "Pulse" },
         { kind: Assistant.hidden, label: root.arabic ? "إخفاء" : "Hide" }
     ]: Rectangle {
         property <bool> active: root.selected == option.kind;
-        y: 0; x: (root.arabic ? 3-i : i) * (self.width + 8px);
-        width: (parent.width - 24px) / 4; height: 57px; border-radius: 6px;
+        y: 0; x: (root.arabic ? 4-i : i) * (self.width + 6px);
+        width: (parent.width - 24px) / 5; height: parent.height; border-radius: 6px;
         border-color: active ? root.accent : pick.has-hover ? #67686c : #363636;
         border-width: 1px;
         background: active ? root.accent.with-alpha(0.09) : pick.has-hover ? #292929 : #1c1c1c;
         if option.kind != Assistant.hidden: Companion {
-            y: 8px; u: 0.68px; style: option.kind;
-            accent: active ? root.accent : #b8b9bf;
+            y: 17px - self.height/2; u: 0.75px; style: option.kind;
+            accent: root.accent; opacity: active || pick.has-hover ? 1 : 0.75;
         }
         if option.kind == Assistant.hidden: Path {
             width: 16px; height: 16px; y: 9px; x: (parent.width - self.width)/2;
@@ -289,7 +290,8 @@ export component AssistantPicker inherits Rectangle {
             font-size: 13px; horizontal-alignment: center; vertical-alignment: center;
         }
         pick := TouchArea {
-            accessible-role: button;
+            accessible-role: radio-button;
+            accessible-checkable: true; accessible-checked: active;
             accessible-label: option.label;
             mouse-cursor: pointer;
             clicked => { root.selected = option.kind; root.updated(); }
