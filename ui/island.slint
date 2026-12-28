@@ -9,7 +9,7 @@ import { QuickActions } from "quick-actions.slint";
 import { HomeCards } from "home-cards.slint";
 import { Agenda } from "agenda.slint";
 import { Player } from "player.slint";
-import { IslandToolbar } from "toolbar.slint";
+import { TopTabs, Dock } from "toolbar.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
 import { CompactBar } from "compact.slint";
@@ -234,9 +234,9 @@ export component Island inherits Window {
     Timer { running: root.system-visible; interval: 2s; triggered => {root.refresh-system();} }
     in property <bool> suspended;
     private property <bool> player-visible: expanded && !suspended && (page == 0 || page == 1) && !hovering-file;
-    out property <bool> power-visible: expanded && !suspended && page == 0 && !hovering-file &&
+    out property <bool> power-visible: expanded && !suspended && !hovering-file && (page == 15 || (page == 0 &&
         ((island-layout.cards.length > 0 && island-layout.cards[0] == 1)
-        || (island-layout.cards.length > 1 && island-layout.cards[1] == 1));
+        || (island-layout.cards.length > 1 && island-layout.cards[1] == 1))));
     changed player-visible => {root.media-command(root.player-visible ? -1 : -2);}
     changed power-visible => {if root.power-visible {root.refresh-power();}}
     Timer {
@@ -266,7 +266,7 @@ export component Island inherits Window {
         if id == 11 { root.settings(); }
         else if id == 8 {root.assistant-settings();}
         else if id == 12 { root.pinned = !root.pinned; root.pin(root.pinned); }
-        else { root.page = id; }
+        else { root.page = id == root.page ? 0 : id; }
     }
     in property <bool> timing;
     in property <string> timer-text: "25:00";
@@ -307,7 +307,7 @@ export component Island inherits Window {
         max-body-width: root.max-body-width;
         max-body-height: root.max-body-height;
         TouchArea {
-            width: surface.content-width; y: 0; height: root.expanded ? 44*root.unit : surface.compact-height;
+            width: surface.content-width; y: 0; height: root.expanded ? 52*root.unit : surface.compact-height;
             mouse-cursor: pointer;
             clicked => { root.toggle(); }
         }
@@ -330,11 +330,11 @@ export component Island inherits Window {
         if root.progress > 0.8: Rectangle {
             opacity: clamp((root.progress - 0.8)*5,0,1);
             width: surface.content-width; height: parent.height;
-            IslandToolbar {
-                x: 0; y: 0; width: parent.width; height: 44*root.unit;
+            TopTabs {
+                x: 14*root.unit; y: 0; width: parent.width - 28*root.unit; height: 52*root.unit;
                 u: root.unit; arabic: root.arabic; light: surface.light; accent: root.accent;
                 selected: root.page; pinned: root.pinned;
-                tabs: root.island-layout.tabs;
+                clock: root.clock;
                 navigate(id) => {root.navigate(id);}
             }
             Rectangle {
@@ -359,8 +359,27 @@ export component Island inherits Window {
                     clicked => { root.toggle(); }
                 }
             }
+            Dock {
+                x: 14*root.unit; y: 246*root.unit; width: parent.width - 28*root.unit; height: 40*root.unit;
+                u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
+                tools: [3,4,17,10]; selected: root.page;
+                unread: root.activity.count;
+                navigate(id) => {root.navigate(id);}
+            }
             pane := Rectangle {
-                x: 13*root.unit; y: 44*root.unit; width: parent.width - 26*root.unit; height: 162*root.unit;
+                x: 14*root.unit; y: 52*root.unit; width: parent.width - 28*root.unit; height: 184*root.unit;
+                if root.page == 18 && !root.hovering-file: Dock {
+                    width: parent.width; height: parent.height;
+                    u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
+                    tools: root.island-layout.tabs; grid: true; unread: root.activity.count;
+                    navigate(id) => {root.navigate(id);}
+                }
+                if root.page == 15 && !root.hovering-file: HomeCards {
+                    width: parent.width; height: parent.height;
+                    u: root.unit; light: surface.light; accent: root.accent; arabic: root.arabic;
+                    cards: [1]; power-label: root.power-label; power-detail: root.power-detail;
+                    percent: root.power-percent; charging: root.charging;
+                }
                 private property <color> fg: surface.light ? #141418 : #fafafa;
                 private property <color> card: surface.light ? #e7e7eb : #151516;
                 if root.page == 2 || root.hovering-file: Rectangle {

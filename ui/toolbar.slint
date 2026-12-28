@@ -1,92 +1,7 @@
-struct ToolbarIcon {
-    english: string,
-    arabic: string,
-    glyph: string,
-}
-
-component ToolbarButton inherits Rectangle {
-    in property <length> u;
-    in property <bool> light;
-    in property <color> accent;
-    in property <bool> active;
-    in property <bool> pin;
-    in property <bool> solid;
-    in property <string> label;
-    in property <string> glyph;
-    callback activate;
-
-    width: 25 * u;
-    height: 32 * u;
-    background: transparent;
-    accessible-role: button;
-    accessible-label: label;
-    accessible-checkable: pin;
-    accessible-checked: pin && active;
-    accessible-item-selectable: !pin;
-    accessible-item-selected: !pin && active;
-    accessible-action-default => { root.activate(); }
-    forward-focus: keys;
-
-    private property <color> ink: pin && active ? accent
-        : active || hit.has-hover ? (light ? #16161a : #ffffff)
-        : light ? #595961 : #afafb6;
-
-    Rectangle {
-        width: 24 * root.u;
-        height: self.width;
-        border-radius: self.width / 2;
-        border-color: root.accent;
-        border-width: keys.has-focus ? root.u : 0px;
-        background: hit.pressed ? (root.light ? #00000029 : #ffffff38)
-            : root.active ? (root.light ? #0000001c : #ffffff22)
-            : hit.has-hover ? (root.light ? #00000010 : #ffffff14)
-            : transparent;
-        animate background { duration: 110ms; easing: ease-out; }
-    }
-
-    Path {
-        width: 12 * root.u;
-        height: self.width;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: root.glyph;
-        stroke: root.ink;
-        stroke-width: 0.88 * root.u;
-        stroke-line-cap: round;
-        stroke-line-join: round;
-        fill: root.solid ? root.ink : transparent;
-    }
-
-    hit := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.activate(); }
-    }
-    keys := FocusScope {
-        width: 0px;
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == Key.Space) {
-                root.activate();
-                return accept;
-            }
-            return reject;
-        }
-    }
-}
-
-export component IslandToolbar inherits Rectangle {
-    in property <length> u: 1px;
-    in property <bool> arabic;
-    in property <bool> light;
-    in property <color> accent;
-    in property <bool> pinned;
-    in property <int> selected;
-    in property <[int]> tabs;
-    callback navigate(int);
-
-    background: transparent;
-
-    // Stable tab IDs index the artwork independently of display order.
-    private property <[ToolbarIcon]> icons: [
+// Stable tool IDs are shared with the layout editor and the activity router.
+struct Tool { english: string, arabic: string, glyph: string }
+global Tools {
+    out property <[Tool]> items: [
         { english: "Home", arabic: "الرئيسية",
           glyph: "M2.5 11Q2.5 10 3.3 9.3L10.7 2.9Q12 1.8 13.3 2.9L20.7 9.3Q21.5 10 21.5 11V19.5Q21.5 22 19 22H5Q2.5 22 2.5 19.5Z" },
         { english: "Music", arabic: "الموسيقى",
@@ -107,30 +22,130 @@ export component IslandToolbar inherits Rectangle {
           glyph: "M11 4Q12 12 20 13Q12 14 11 22Q10 14 2 13Q10 12 11 4Z M20 1V7 M17 4H23 M5 3V6 M3.5 4.5H6.5" },
         { english: "Calendar", arabic: "التقويم",
           glyph: "M5.5 4H18.5Q21 4 21 6.5V18.5Q21 21 18.5 21H5.5Q3 21 3 18.5V6.5Q3 4 5.5 4Z M8 2V6 M16 2V6 M3 10H21" },
-        { english: "Timer", arabic: "المؤقت",
+        { english: "Focus", arabic: "التركيز",
           glyph: "M20.5 13.5A8.5 8.5 0 1 1 3.5 13.5A8.5 8.5 0 1 1 20.5 13.5Z M10 2H14 M12 2V5 M18 7.5L20.5 5 M12 13.5L15.5 10" },
-        { english: "Dashboard settings", arabic: "إعدادات لوحة التحكم",
+        { english: "Settings", arabic: "الإعدادات",
           glyph: "M10 2H14L15 4.5L17.5 6L20 5.7L22 9.3L20.5 11.2V13L22 14.8L20 18.3L17.5 18L15 19.5L14 22H10L9 19.5L6.5 18L4 18.3L2 14.8L3.5 13V11.2L2 9.3L4 5.7L6.5 6L9 4.5Z M15.6 12A3.6 3.6 0 1 1 8.4 12A3.6 3.6 0 1 1 15.6 12Z" },
-        { english: "Pin island", arabic: "تثبيت الجزيرة",
+        { english: "Pin", arabic: "تثبيت",
           glyph: "M6 3H18 M8 3L9 10L5 14V16H19V14L15 10L16 3 M12 16V22" },
+        { english: "Menu", arabic: "القائمة", glyph: "M3 6H21M3 12H21M3 18H21" },
+        { english: "Developer", arabic: "المطوّر", glyph: "M7 7L2 12L7 17M17 7L22 12L17 17M14 4L10 20" },
+        { english: "Power", arabic: "الطاقة", glyph: "M4 7H19V17H4Q2 17 2 15V9Q2 7 4 7ZM22 10V14M12 8L9 12H13L10 16" },
+        { english: "System", arabic: "النظام", glyph: "M2 12H7L10 4L14 20L17 12H22" },
+        { english: "Sound", arabic: "الصوت", glyph: "M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19" },
+        { english: "More", arabic: "المزيد", glyph: "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" },
     ];
+}
 
-    // The model lists visible tabs (0–8) followed by visible utilities (9–12).
-    // Anchor each group to its outer edge, reflecting positions but never glyphs.
-    for tab[i] in root.tabs: ToolbarButton {
-        private property <bool> utility: tab >= 9;
-        private property <int> slot: utility ? root.tabs.length - 1 - i : i;
-        private property <length> inset: 20 * root.u + slot * self.width;
-        x: (utility != root.arabic ? root.width - inset : inset) - self.width / 2;
-        y: (root.height - self.height) / 2;
-        u: root.u;
-        light: root.light;
-        accent: root.accent;
-        pin: tab == 12;
-        active: tab == 12 ? root.pinned : tab == root.selected;
-        solid: self.active && (tab == 0 || tab == 12);
-        label: root.arabic ? root.icons[tab].arabic : root.icons[tab].english;
-        glyph: root.icons[tab].glyph;
-        activate => { root.navigate(tab); }
+component ToolButton inherits Rectangle {
+    in property <length> u;
+    in property <int> tool;
+    in property <bool> light;
+    in property <bool> arabic;
+    in property <bool> active;
+    in property <bool> bare;
+    in property <bool> icon-only;
+    in property <color> accent;
+    in property <int> badge;
+    callback activate;
+    private property <string> name: arabic ? Tools.items[tool].arabic : Tools.items[tool].english;
+    private property <color> ink: light ? #1d1e21 : #f3f3f6;
+    private property <color> tint: light ? accent.mix(black,30%) : accent.mix(white,12%);
+    private property <color> muted: light ? #53545e : #b4b5be;
+    border-radius: min(12*u,self.height/2);
+    background: hit.pressed ? accent.with-alpha(0.25) : active ? (bare ? ink.with-alpha(0.12) : accent.with-alpha(0.16))
+        : hit.has-hover ? ink.with-alpha(0.12) : bare ? transparent : (light ? #e6e6ea : #1a1a1e);
+    horizontal := Rectangle {
+        width: root.icon-only ? 16*root.u : min(parent.width - 5*root.u, title.preferred-width + 24*root.u);
+        Path {
+            x: root.arabic ? parent.width - self.width : 0;
+            width: 16*root.u; height: self.width;
+            stroke: root.active ? root.tint : root.muted;
+            stroke-width: 1.35*root.u; stroke-line-cap: round; stroke-line-join: round;
+            viewbox-width: 24; viewbox-height: 24;
+            commands: Tools.items[root.tool].glyph;
+            fill: root.active && (root.tool == 0 || root.tool == 12) ? root.tint : transparent;
+        }
+        title := Text {
+            visible: !root.icon-only;
+            x: root.arabic ? 0px : 23*root.u;
+            width: max(0px,parent.width - 23*root.u); height: parent.height;
+            overflow: elide; vertical-alignment: center;
+            horizontal-alignment: root.arabic ? right : left;
+            text: root.name; font-size: 12*root.u; font-weight: 550;
+            color: root.active && !root.bare ? root.tint : root.active || hit.has-hover || !root.bare ? root.ink : root.muted;
+        }
+    }
+    if root.badge > 0: Rectangle {
+        width: 6*root.u; height: self.width; border-radius: self.width/2;
+        background: root.accent; y: 5*root.u; x: root.arabic ? 6*root.u : parent.width - 12*root.u;
+    }
+    hit := TouchArea {
+        accessible-role: button; accessible-label: root.name;
+        mouse-cursor: pointer; clicked => {root.activate();}
+    }
+}
+
+export component TopTabs inherits Rectangle {
+    in property <length> u;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <bool> pinned;
+    in property <string> clock;
+    in property <int> selected;
+    in property <color> accent;
+    callback navigate(int);
+
+    for tab[i] in [0,14,1]: ToolButton {
+        private property <length> offset: (i == 0 ? 0 : i == 1 ? 78 : 178)*root.u;
+        width: (i == 1 ? 98 : 76)*root.u; height: 32*root.u;
+        x: root.arabic ? parent.width - self.width - offset : offset;
+        u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+        tool: tab; active: root.selected == tab; bare: true;
+        activate => {root.navigate(tab);}
+    }
+    for tab[i] in [11,12]: ToolButton {
+        x: root.arabic ? i*self.width : parent.width - (i+1)*self.width;
+        width: 32*root.u; height: self.width;
+        u: root.u; arabic: root.arabic; light: root.light; accent: root.accent;
+        tool: tab; active: tab==12 && root.pinned; bare: true; icon-only: true;
+        activate => {root.navigate(tab);}
+    }
+    Rectangle {
+        x: root.arabic ? 72*root.u : parent.width - 72*root.u;
+        width: root.u; height: 17*root.u; background: root.light ? #00000025 : #ffffff25;
+    }
+    Text {
+        width: 58*root.u; height: parent.height;
+        x: root.arabic ? 77*root.u : parent.width - self.width - 77*root.u;
+        text: root.clock; color: root.light ? #17171a : #eeeef0;
+        font-weight: 600; font-size: 14*root.u; horizontal-alignment: center; vertical-alignment: center;
+    }
+}
+
+export component Dock inherits Rectangle {
+    in property <length> u;
+    in property <bool> arabic;
+    in property <bool> light;
+    in property <color> accent;
+    in property <int> selected;
+    in property <[int]> tools;
+    in property <bool> grid;
+    in property <int> unread;
+    callback navigate(int);
+    private property <int> count: tools.length + (grid ? 3 : 1);
+    private property <int> columns: grid ? 4 : count;
+    private property <int> rows: ceil(count/columns);
+    private property <length> gap: 7*u;
+    for i in root.count: ToolButton {
+        tool: i < root.tools.length ? root.tools[i] : root.grid ? 15 + i - root.tools.length : 18;
+        width: (parent.width - (root.columns - 1)*root.gap)/root.columns;
+        height: (parent.height - (root.rows - 1)*root.gap)/root.rows;
+        private property <length> offset: mod(i,root.columns)*(self.width + root.gap);
+        x: root.arabic ? parent.width - self.width - offset : offset;
+        y: floor(i/root.columns)*(self.height + root.gap);
+        u: root.u; light: root.light; arabic: root.arabic; accent: root.accent;
+        active: root.selected == self.tool; badge: self.tool == 2 || self.tool == 18 ? root.unread : 0;
+        activate => {root.navigate(self.tool);}
     }
 }

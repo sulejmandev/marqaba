@@ -2,7 +2,7 @@ import { Choice, Label } from "controls.slint";
 import { Assistant, Companion, IslandBar } from "island.slint";
 import { IslandLayoutView } from "island-layout.slint";
 import { IslandSurface, Material, SurfaceStyle } from "surface.slint";
-import { IslandToolbar } from "toolbar.slint";
+import { TopTabs, Dock } from "toolbar.slint";
 import { Player } from "player.slint";
 import { HomeCards } from "home-cards.slint";
 import { QuickActions } from "quick-actions.slint";
@@ -114,7 +114,7 @@ export component LivePreview inherits Rectangle {
         private property <length> offset: root.notch ? 0px : root.gap * 1px;
         private property <float> fit: !root.expanded ? min(1,self.width / (381 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
             self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
-            (self.height - 12px) / (219 * menu-u + offset));
+            (self.height - 12px) / (300 * menu-u + offset));
         surface := IslandSurface {
             u: stage.native-u * stage.fit;
             menu-unit: stage.menu-u * stage.fit;
@@ -143,10 +143,15 @@ export component LivePreview inherits Rectangle {
             }
             if root.expanded: Rectangle {
                 width: surface.content-width; height: surface.body-height;
-                IslandToolbar {
-                    x: 0; y: 0; width: parent.width; height: 44 * surface.unit;
+                TopTabs {
+                    x: 14*surface.unit; y: 0; width: parent.width - 28*surface.unit; height: 52*surface.unit;
                     u: surface.unit; light: surface.light; accent: root.accent;
-                    arabic: root.arabic; tabs: root.island-layout.tabs; selected: 0;
+                    arabic: root.arabic; clock: root.clock;
+                }
+                Dock {
+                    x: 14*surface.unit; y: 246*surface.unit; width: parent.width - 28*surface.unit;
+                    height: 40*surface.unit; u: surface.unit; light: surface.light; accent: root.accent;
+                    arabic: root.arabic; tools: [3,4,17,10];
                 }
                 Rectangle {
                     y: 0; width: 85 * surface.unit; height: 24 * surface.unit;
@@ -164,8 +169,8 @@ export component LivePreview inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    x: 13 * surface.unit; y: 44 * surface.unit;
-                    width: parent.width - 26 * surface.unit; height: 162 * surface.unit;
+                    x: 14 * surface.unit; y: 52 * surface.unit;
+                    width: parent.width - 28 * surface.unit; height: 184 * surface.unit;
                     if !root.dropping: SampleHome {
                         u: surface.unit; light: surface.light; accent: root.accent;
                         arabic: root.arabic; layout: root.island-layout;
