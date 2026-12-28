@@ -48,6 +48,30 @@ fn read_from(dir: &Path, now: SystemTime) -> Vec<Signal> {
             insert(signal);
         }
     }
+    // A separate file per integration prevents different publishers from overwriting one another.
+    let folder = dir.join("signals");
+    if folder
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_dir() && !m.is_symlink())
+        && let Ok(files) = folder.read_dir()
+    {
+        let mut paths: Vec<_> = files
+            .take(128)
+            .flatten()
+            .map(|f| f.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        paths.sort();
+        for file in paths.into_iter().take(MAX_ENTRIES) {
+            if let Some((mut entries, age)) = snapshot::<Entry>(&file, now)
+                && entries.len() == 1
+                && let Some(signal) = entries.pop().and_then(|e| e.signal(age))
+                && file.file_stem().and_then(|s| s.to_str()) == Some(signal.id.as_str())
+            {
+                insert(signal);
+            }
+        }
+    }
     if let Some((entries, age)) = snapshot::<Developer>(&dir.join("developer.json"), now) {
         for signal in entries.into_iter().filter_map(|e| e.signal(age)) {
             insert(signal);
@@ -234,6 +258,30 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn per_app_files_are_independent_and_expire() {
+        let dir = TempDir::new();
+        fs::create_dir(dir.0.join("signals")).unwrap();
+        dir.write(
+            "signals/one.json",
+            r#"[{"id":"one","name":"Codex","state":"thinking","ttl":60}]"#,
+        );
+        dir.write(
+            "signals/other.json",
+            r#"[{"id":"wrong","name":"Wrong","state":"working"}]"#,
+        );
+        let now = dir.write(
+            "signals/two.json",
+            r#"[{"id":"two","name":"Deploy","state":"completed"}]"#,
+        );
+        assert_eq!(read_from(&dir.0, now).len(), 2);
+        assert_eq!(
+            read_from(&dir.0, now + Duration::from_secs(16))[0].id,
+            "one"
+        );
+        assert!(read_from(&dir.0, now + Duration::from_secs(61)).is_empty());
     }
 
     #[test]
