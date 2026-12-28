@@ -151,7 +151,7 @@ export component CapsuleSettings inherits Rectangle {
         x: root.arabic ? 238px : 0; y: 24px; width: parent.width - 238px; height: 22px;
         arabic: root.arabic; color: #b4b4b4;
         text: root.full ? (root.arabic ? "احذف بطاقة لإضافة أخرى." : "Delete a card to add another.")
-            : root.arabic ? "يظهر أول مصدر مفعّل لديه محتوى." : "The first enabled source with content appears.";
+            : root.arabic ? "الأعلى أولًا. اضغط على الكبسولة للتبديل." : "Top source first. Click the capsule to cycle.";
     }
     Action {
         x: root.arabic ? add.width + 8px : add.x - self.width - 8px; y: 5px;
@@ -279,8 +279,8 @@ export component CapsuleSettings inherits Rectangle {
             x: root.arabic ? 156px : 0; y: 22px; height: 38px; width: parent.width - 156px;
             arabic: root.arabic; color: #b4b4b4; wrap: word-wrap;
             vertical-alignment: top;
-            text: root.arabic ? "ضع ملف capsule.json في مجلد البيانات، ثم فعّل مصدر الملف المحلي في القائمة."
-                : "Put capsule.json in the data folder, then turn on the local file source above.";
+            text: root.arabic ? "ضع capsule.json في مجلد البيانات وفعّل التطبيقات والوكلاء. زر الماوس الأيمن على الكبسولة يفتح هذه الصفحة."
+                : "Put capsule.json in the data folder and enable Apps and agents. Right-click the capsule to open this page.";
         }
         Action {
             x: root.arabic ? 0 : parent.width - self.width; y: 10px; width: 140px;
