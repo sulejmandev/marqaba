@@ -34,7 +34,7 @@ export component DeveloperCard inherits Rectangle {
     private property <color> muted: light ? #52545d : #b1b3bd;
     private property <color> panel: light ? #12131a0b : #ffffff0e;
     private property <color> hover: light ? #12131a17 : #ffffff1a;
-    private property <int> columns: self.width >= 560 * u && items.length > 1 ? 2 : 1;
+    private property <int> columns: self.width >= 560 * u && items.length > 3 ? 2 : 1;
     private property <bool> help;
     private property <int> selected: -1;
     private property <string> identity;
@@ -91,7 +91,7 @@ export component DeveloperCard inherits Rectangle {
 
     body := Rectangle {
         x: 0; y: 35 * root.u; width: parent.width; height: parent.height - self.y;
-        private property <length> step: (self.height + 4 * root.u) / 3;
+        private property <length> step: (self.height + 4 * root.u) / clamp(ceil(root.items.length / root.columns), 2, 3);
         private property <bool> scrolling: root.items.length > 3 * root.columns;
         list := Flickable {
             visible: root.browsing && root.items.length > 0;
@@ -113,29 +113,29 @@ export component DeveloperCard inherits Rectangle {
                     x: root.arabic ? parent.width - self.width - 8 * root.u : 8 * root.u;
                     width: 31 * root.u; height: self.width; border-radius: 9 * root.u;
                     background: root.accent.with-alpha(0.14);
-                    DevIcon { kind: row.kind; u: root.u; stroke: root.light ? root.accent.mix(black, 45%) : root.accent.mix(white, 27%); }
+                    DevIcon { kind: row.kind; u: root.u; stroke: root.light ? root.accent.mix(black, 45%) : root.accent.mix(white, 73%); }
                 }
                 name := Text {
-                    x: (root.arabic ? 104 : 48) * root.u; y: 4 * root.u;
+                    x: (root.arabic ? 104 : 48) * root.u; y: (parent.height - 38*root.u)/2;
                     width: parent.width - 152 * root.u; height: 21 * root.u;
                     horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
                     text: row.name; color: root.ink; font-size: 13.5 * root.u; font-weight: 600; overflow: elide;
                 }
                 Text {
-                    x: name.x; y: 24 * root.u; width: name.width; height: 17 * root.u;
+                    x: name.x; y: name.y + 20*root.u; width: name.width; height: 17 * root.u;
                     horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
                     text: root.category(row.kind); color: root.muted; font-size: 11.5 * root.u; overflow: elide;
                 }
                 badge := Text {
                     width: 82 * root.u; height: 21 * root.u;
                     x: root.arabic ? 18 * root.u : parent.width - self.width - 18 * root.u;
-                    y: (row.percent >= 0 ? 7 : 13) * root.u;
+                    y: (parent.height - self.height)/2 - (row.percent >= 0 ? 6 : 0)*root.u;
                     horizontal-alignment: center; vertical-alignment: center;
                     text: row.percent >= 0 && row.state == "running" ? row.percent + "%" : root.status(row);
                     color: parent.tint; font-weight: 600; font-size: 12 * root.u; overflow: elide;
                 }
                 if row.percent >= 0: Rectangle {
-                    x: badge.x + 9 * root.u; y: 32 * root.u; width: 64 * root.u; height: 3 * root.u;
+                    x: badge.x + 9 * root.u; y: badge.y + 25 * root.u; width: 64 * root.u; height: 3 * root.u;
                     background: root.hover; border-radius: self.height / 2;
                     Rectangle {
                         x: root.arabic ? parent.width - self.width : 0;
