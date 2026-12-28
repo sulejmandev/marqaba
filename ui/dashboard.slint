@@ -442,7 +442,7 @@ export component Dashboard inherits Window {
                         background: root.light-preview ? #00000009 : #ffffff08;
                     }
                     surface := IslandSurface {
-                        u: root.size-pct / 100 * 0.92px;
+                        u: min(root.size-pct / 100 * 0.92px, (parent.width - 32px) / (405 * root.appearance.width-pct / 100));
                         notch: root.notch; alpha: 1 - root.transparency / 100;
                         appearance: root.appearance; base-width: island-bar.compact-width;
                         y: root.notch ? 0px : min(parent.height - self.height, root.gap * 0.92px);

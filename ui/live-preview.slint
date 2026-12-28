@@ -112,7 +112,7 @@ export component LivePreview inherits Rectangle {
         private property <length> native-u: root.size-pct / 100 * 1px;
         private property <length> menu-u: root.menu-size / 100 * 1px;
         private property <length> offset: root.notch ? 0px : root.gap * 1px;
-        private property <float> fit: !root.expanded ? 1 : min(1,
+        private property <float> fit: !root.expanded ? min(1,self.width / (381 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
             self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
             (self.height - 12px) / (219 * menu-u + offset));
         surface := IslandSurface {
@@ -133,6 +133,8 @@ export component LivePreview inherits Rectangle {
                 width: surface.content-width; u: surface.u; light: surface.light;
                 assistant: root.assistant; motion: root.motion && !root.expanded;
                 accent: root.accent; clock: root.clock; arabic: root.arabic;
+                timing: root.mode == 1; timer-text: root.mode == 1 ? root.countdown : "25:00";
+                task-count: 2;
                 activity: {
                     title: root.countdown, detail: root.arabic ? "المؤقت" : "Timer",
                     percent: floor((1500 - root.remaining) / 15), attention: false,

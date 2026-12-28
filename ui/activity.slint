@@ -24,42 +24,6 @@ component Meter inherits Rectangle {
     }
 }
 
-// Fits the name slot in IslandBar and leaves its click target to the host.
-export component ActivityCompact inherits Rectangle {
-    in property <ActivityView> activity;
-    in property <bool> light;
-    in property <length> u: 1px;
-    in property <bool> arabic;
-    in property <color> accent;
-    height: 54 * u;
-    background: transparent;
-    private property <bool> progress: activity.percent >= 0;
-
-    if !root.progress: Rectangle {
-        width: 7 * root.u; height: self.width;
-        x: root.arabic ? parent.width - self.width - 3 * root.u : 0;
-        border-radius: self.width / 2;
-        background: root.activity.attention ? #ffc766 : root.accent;
-    }
-    Text {
-        x: root.progress || root.arabic ? 0 : 12 * root.u;
-        y: (root.progress ? 9 : 15) * root.u;
-        width: max(0px, parent.width - (root.progress ? 4 : 15) * root.u);
-        height: 24 * root.u;
-        text: root.activity.title;
-        color: root.light ? #14151b : root.activity.attention ? #ffc766 : #ffffff;
-        font-size: 13 * root.u; font-weight: 600;
-        horizontal-alignment: root.arabic ? right : left;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    if root.progress: Meter {
-        x: 0; y: 36 * root.u;
-        width: max(0px, parent.width - 5 * root.u); height: 3 * root.u;
-        accent: root.accent; percent: root.activity.percent; arabic: root.arabic;
-    }
-}
-
 component ActivityButton inherits Rectangle {
     in property <string> label;
     in property <string> glyph;

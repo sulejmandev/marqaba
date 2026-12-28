@@ -231,6 +231,14 @@ fn upcoming(when: &str, now: DateTime<Local>) -> Option<(DateTime<Local>, i64)> 
 pub fn refresh(ui: &Island) {
     let now = Local::now();
     let ar = ui.get_arabic();
+    ui.set_date_label(
+        if ar {
+            format!("{} {}", weekday(now.date_naive(), true), now.day())
+        } else {
+            now.format("%a %-d").to_string()
+        }
+        .into(),
+    );
     if let Some((start, minutes)) = upcoming(&ui.get_agenda_when(), now) {
         ui.set_meeting_title(ui.get_agenda_title());
         ui.set_meeting_time(start.format("%H:%M").to_string().into());

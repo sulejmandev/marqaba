@@ -8,7 +8,8 @@ import { Player } from "player.slint";
 import { IslandToolbar } from "toolbar.slint";
 import { IslandSurface, SurfaceStyle } from "surface.slint";
 import { BehaviorOptions } from "behavior-options.slint";
-import { ActivityView, ActivityCompact, ActivityDetails } from "activity.slint";
+import { CompactBar } from "compact.slint";
+import { ActivityView, ActivityDetails } from "activity.slint";
 
 @rust-attr(derive(serde::Serialize, serde::Deserialize))
 @rust-attr(serde(rename_all = "lowercase"))
@@ -132,38 +133,26 @@ export component IslandBar inherits Rectangle {
     in property <string> clock;
     in property <color> accent;
 
-    out property <length> compact-width: (root.assistant == Assistant.hidden ? 186 : 226)*root.u;
+    in property <string> date-label: arabic ? "اليوم" : "Today";
+    in property <string> summary;
+    in property <int> context-page;
+    in property <int> task-count;
+    in property <string> timer-text: "25:00";
+    in property <bool> timing;
+    callback navigate(int);
+    out property <length> compact-width: strip.compact-width;
     height: 54*root.u;
-    background: transparent;
     if root.assistant != Assistant.hidden: Companion {
         x: 16*root.u; u: root.u;
         style: root.assistant; accent: root.accent; motion: root.motion;
     }
-    if root.activity.count > 0 && !root.expanded: ActivityCompact {
-        x: (root.assistant == Assistant.hidden ? 22 : 62)*root.u;
-        width: parent.width - self.x - 98*root.u;
-        light: root.light; activity: root.activity; u: root.u; arabic: root.arabic; accent: root.accent;
-    }
-    if root.activity.count == 0 || root.expanded: Text {
-        x: (root.assistant == Assistant.hidden ? 22 : 62)*root.u;
-        y: 0; height: 54*root.u; width: parent.width - self.x - 98*root.u;
-        horizontal-alignment: left; vertical-alignment: center;
-        color: root.light ? #12151b : #ffffff; font-size: (root.arabic ? 18 : 13)*root.u; font-weight: 700;
-        text: root.arabic ? "مرقبة" : "Marqaba";
-    }
-    Rectangle {
-        x: parent.width - 99*root.u; y: 18*root.u;
-        background: root.light ? #10141a30 : #ffffff36; width: 1px; height: 18*root.u;
-    }
-    Text {
-        x: parent.width - 93*root.u; y: 0; height: 54*root.u; width: 60*root.u;
-        text: root.clock; color: root.light ? #191c23 : #edeaf1;
-        horizontal-alignment: center; vertical-alignment: center; font-size: 15*root.u; font-weight: 600;
-    }
-    Path {
-        x: parent.width - 30*root.u; y: 23*root.u; width: 12*root.u; height: 7*root.u;
-        stroke: root.accent; stroke-width: 2*root.u;
-        commands: root.expanded ? "M1 7 L7 1 L13 7" : "M1 1 L7 7 L13 1";
+    strip := CompactBar {
+        width: parent.width; u: root.u; arabic: root.arabic; light: root.light;
+        motion: root.motion; has-assistant: root.assistant != Assistant.hidden;
+        accent: root.accent; clock: root.clock; date-label: root.date-label;
+        summary: root.summary; context-page: root.context-page;
+        task-count: root.task-count; timer-text: root.timer-text; timing: root.timing;
+        activity: root.activity; navigate(id) => {root.navigate(id);}
     }
 }
 
@@ -192,6 +181,7 @@ export component Island inherits Window {
     in property <float> alpha: 0.96;
     in property <float> progress;
     in property <ActivityView> activity;
+    in property <string> date-label;
     in property <string> meeting-title;
     in property <string> meeting-detail;
     in property <string> meeting-time;
@@ -286,17 +276,26 @@ export component Island inherits Window {
         menu-unit: root.menu-unit;
         max-body-width: root.max-body-width;
         max-body-height: root.max-body-height;
-        bar := IslandBar {
-            visible: root.progress < 0.8 && root.notice == ""; opacity: max(0, 1 - root.progress * 1.7);
-            activity: root.activity; light: surface.light;
-            y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
-            accent: root.accent; assistant: root.assistant; motion: root.motion;
-            clock: root.clock; arabic: root.arabic; expanded: root.expanded;
-        }
         TouchArea {
             width: surface.content-width; y: 0; height: root.expanded ? 44*root.unit : surface.compact-height;
             mouse-cursor: pointer;
             clicked => { root.toggle(); }
+        }
+        bar := IslandBar {
+            visible: root.progress < 0.8 && root.notice == ""; opacity: max(0, 1 - root.progress * 1.7);
+            date-label: root.date-label;
+            task-count: root.tasks.length;
+            timer-text: root.timer-text; timing: root.timing;
+            summary: root.meeting-time == "" ? "" : root.meeting-time + " · " + root.meeting-title;
+            context-page: 9;
+            navigate(id) => {
+                if !root.expanded {root.toggle();}
+                root.navigate(id);
+            }
+            activity: root.activity; light: surface.light;
+            y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
+            accent: root.accent; assistant: root.assistant; motion: root.motion;
+            clock: root.clock; arabic: root.arabic; expanded: root.expanded;
         }
         if root.progress > 0.8: Rectangle {
             opacity: clamp((root.progress - 0.8)*5,0,1);
