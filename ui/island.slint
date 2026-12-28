@@ -254,7 +254,9 @@ export component Island inherits Window {
     out property <bool> power-visible: expanded && !suspended && !hovering-file && (page == 15 || (page == 0 &&
         ((widgets.cards.length > 0 && widgets.cards[0] == 15)
         || (widgets.cards.length > 1 && widgets.cards[1] == 15))));
-    changed player-visible => {root.media-command(root.player-visible ? -1 : -2);}
+    private property <int> media-mode: player-visible ? -1 :
+        !expanded && !suspended && widgets.adaptive && supports(1) ? -3 : -2;
+    changed media-mode => {root.media-command(root.media-mode);}
     changed power-visible => {if root.power-visible {root.refresh-power();}}
     Timer {
         running: root.power-visible;
@@ -337,8 +339,9 @@ export component Island inherits Window {
             date-label: root.date-label;
             task-count: root.task-count;
             timer-text: root.timer-text; timing: root.timing;
-            summary: !root.meeting-soon ? "" : root.meeting-time + " · " + root.meeting-title;
-            context-page: 9;
+            summary: root.meeting-soon ? root.meeting-time + " · " + root.meeting-title
+                : root.media-playing ? root.media-title : "";
+            context-page: root.meeting-soon ? 9 : 1;
             navigate(id) => {
                 if !root.expanded {root.toggle();}
                 if id == 7 && root.favorite == 7 {

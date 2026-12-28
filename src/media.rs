@@ -44,14 +44,18 @@ mod win {
             let Some(ui) = weak.upgrade() else { return };
             let mut worker = worker.borrow_mut();
             match action {
-                -1 if ui.get_expanded() && worker.is_none() => {
+                // -1: expanded player. -3: compact, event-only media title.
+                -1 | -3 => {
+                    *worker = None;
+                    clear(&ui);
+                    let compact = action == -3;
                     let (tx, rx) = mpsc::sync_channel(4);
                     let tx = Arc::new(tx);
                     let active = Arc::downgrade(&tx);
                     let target = ui.as_weak();
                     if std::thread::Builder::new()
                         .name("island-media".into())
-                        .spawn(move || run(target, active, rx))
+                        .spawn(move || run(target, active, rx, compact))
                         .is_ok()
                     {
                         *worker = Some(tx);
@@ -81,13 +85,112 @@ mod win {
         ui.set_media_duration(0);
     }
 
-    fn run(ui: slint::Weak<Island>, active: Weak<SyncSender<i32>>, rx: Receiver<i32>) {
+    fn run(
+        ui: slint::Weak<Island>,
+        active: Weak<SyncSender<i32>>,
+        rx: Receiver<i32>,
+        compact: bool,
+    ) {
         // SAFETY: this dedicated thread owns the apartment. All WinRT objects
         // are released by watch before the matching uninitialization.
         if active.strong_count() != 0 && unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_ok() {
-            let _ = watch(ui, active, rx);
+            if compact {
+                let _ = watch_title(ui, active, rx);
+            } else {
+                let _ = watch(ui, active, rx);
+            }
             unsafe { RoUninitialize() };
         }
+    }
+
+    // No timer, artwork decoding or playback commands while the island is collapsed.
+    // All callbacks hold weak senders so dropping the UI worker disconnects recv().
+    fn watch_title(
+        ui: slint::Weak<Island>,
+        active: Weak<SyncSender<i32>>,
+        rx: Receiver<i32>,
+    ) -> Result<()> {
+        let manager = Manager::RequestAsync()?.join()?;
+        let tx = active.clone();
+        let token = manager.CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
+            if let Some(sender) = tx.upgrade() {
+                let _ = sender.try_send(0);
+            }
+            Ok(())
+        }))?;
+        let mut observed: Option<Session> = None;
+        let mut info = None;
+        let mut media = None;
+        let detach = |session: &Session, info: &mut Option<i64>, media: &mut Option<i64>| {
+            if let Some(t) = info.take() {
+                let _ = session.RemovePlaybackInfoChanged(t);
+            }
+            if let Some(t) = media.take() {
+                let _ = session.RemoveMediaPropertiesChanged(t);
+            }
+        };
+        while active.strong_count() > 0 {
+            let session = manager.GetCurrentSession().ok();
+            if session != observed {
+                if let Some(old) = observed.take() {
+                    detach(&old, &mut info, &mut media);
+                }
+                if let Some(current) = session {
+                    let tx = active.clone();
+                    info = current
+                        .PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| {
+                            if let Some(sender) = tx.upgrade() {
+                                let _ = sender.try_send(0);
+                            }
+                            Ok(())
+                        }))
+                        .ok();
+                    let tx = active.clone();
+                    media = current
+                        .MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
+                            if let Some(sender) = tx.upgrade() {
+                                let _ = sender.try_send(0);
+                            }
+                            Ok(())
+                        }))
+                        .ok();
+                    observed = Some(current);
+                }
+            }
+            let title = observed.as_ref().and_then(|session| {
+                if session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? != Status::Playing {
+                    return None;
+                }
+                Some(
+                    session
+                        .TryGetMediaPropertiesAsync()
+                        .ok()?
+                        .join()
+                        .ok()?
+                        .Title()
+                        .ok()?
+                        .to_string_lossy(),
+                )
+            });
+            let generation = active.clone();
+            if ui
+                .upgrade_in_event_loop(move |ui| {
+                    if generation.strong_count() > 0 && !ui.get_expanded() {
+                        ui.set_media_playing(title.is_some());
+                        ui.set_media_title(title.unwrap_or_default().into());
+                    }
+                })
+                .is_err()
+                || rx.recv().is_err()
+            {
+                break;
+            }
+            while rx.try_recv().is_ok() {}
+        }
+        if let Some(old) = observed {
+            detach(&old, &mut info, &mut media);
+        }
+        manager.RemoveCurrentSessionChanged(token)
     }
 
     fn watch(
