@@ -85,17 +85,10 @@ export component LivePreview inherits Rectangle {
     in property <int> position-index: 1;
     in property <int> gap: 12;
 
-    private property <int> mode: 2;
+    private property <int> mode: 1;
     private property <bool> light-backdrop;
     private property <bool> expanded: mode >= 2;
     private property <bool> dropping: mode == 3;
-    private property <int> remaining: 1000;
-    private property <string> countdown: floor(remaining / 60) + ":" +
-        (mod(remaining, 60) < 10 ? "0" : "") + mod(remaining, 60);
-    Timer {
-        running: root.mode == 1; interval: 1s;
-        triggered => { root.remaining = root.remaining > 1 ? root.remaining - 1 : 1500; }
-    }
 
     modes := Choice {
         x: root.arabic ? parent.width - self.width : 0; y: 0;
@@ -129,7 +122,7 @@ export component LivePreview inherits Rectangle {
         private property <length> native-u: root.size-pct / 100 * 1px;
         private property <length> menu-u: root.menu-size / 100 * 1px;
         private property <length> offset: root.notch ? 0px : root.gap * 1px;
-        private property <float> fit: !root.expanded ? min(1,self.width / (381 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
+        private property <float> fit: !root.expanded ? min(1,self.width / (243 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
             self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
             (self.height - 12px) / (300 * menu-u + offset));
         surface := IslandSurface {
@@ -149,14 +142,10 @@ export component LivePreview inherits Rectangle {
                 visible: !root.expanded;
                 width: surface.content-width; u: surface.u; light: surface.light;
                 assistant: root.assistant; motion: root.motion && !root.expanded;
-                accent: root.accent; clock: root.clock; arabic: root.arabic;
-                timing: root.mode == 1; timer-text: root.mode == 1 ? root.countdown : "25:00";
-                task-count: 2;
-                activity: {
-                    title: root.countdown, detail: root.arabic ? "المؤقت" : "Timer",
-                    percent: floor((1500 - root.remaining) / 15), attention: false,
-                    position: root.mode == 1 ? 1 : 0, count: root.mode == 1 ? 1 : 0,
-                };
+                height: surface.compact-height; accent: root.accent; arabic: root.arabic;
+                title: root.mode == 1 ? "Codex" : root.arabic ? "مرقبة" : "Marqaba";
+                detail: root.mode == 1 ? (root.arabic ? "يفكّر" : "Thinking") : root.clock;
+                state: root.mode == 1 ? 1 : 0;
             }
             if root.expanded: Rectangle {
                 width: surface.content-width; height: surface.body-height;
@@ -213,7 +202,7 @@ export component LivePreview inherits Rectangle {
         width: parent.width - 245px; height: 22px;
         arabic: root.arabic; font-weight: 600;
         text: root.mode == 0 ? (root.arabic ? "الجزيرة بلا نشاط" : "No active tasks")
-            : root.mode == 1 ? (root.arabic ? "عدّ تنازلي للمؤقت" : "Timer countdown")
+            : root.mode == 1 ? (root.arabic ? "نشاط الوكيل" : "Agent activity")
             : root.dropping ? (root.arabic ? "عند سحب ملف فوق الجزيرة" : "Dragging a file over the island")
             : (root.arabic ? "الرئيسية بالترتيب الذي اخترته" : "Home with your current layout");
     }

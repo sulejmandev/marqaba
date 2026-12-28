@@ -127,38 +127,9 @@ export component Action inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.activate(); } }
 }
 
-export component IslandBar inherits Rectangle {
-    in property <bool> light;
-    in property <ActivityView> activity;
-    in property <length> u: 1px;
-    in property <bool> arabic;
-    in property <bool> expanded;
+export component IslandBar inherits CompactBar {
     in property <Assistant> assistant;
-    in property <bool> motion;
-    in property <string> clock;
-    in property <color> accent;
-
-    in property <string> date-label: arabic ? "اليوم" : "Today";
-    in property <string> summary;
-    in property <int> context-page;
-    in property <int> task-count;
-    in property <string> timer-text: "25:00";
-    in property <bool> timing;
-    callback navigate(int);
-    out property <length> compact-width: strip.compact-width;
-    height: 54*root.u;
-    if root.assistant != Assistant.hidden: Companion {
-        x: 16*root.u; u: root.u;
-        style: root.assistant; accent: root.accent; motion: root.motion;
-    }
-    strip := CompactBar {
-        width: parent.width; u: root.u; arabic: root.arabic; light: root.light;
-        motion: root.motion; has-assistant: root.assistant != Assistant.hidden;
-        accent: root.accent; clock: root.clock; date-label: root.date-label;
-        summary: root.summary; context-page: root.context-page;
-        task-count: root.task-count; timer-text: root.timer-text; timing: root.timing;
-        activity: root.activity; navigate(id) => {root.navigate(id);}
-    }
+    hide-bot: assistant == Assistant.hidden;
 }
 
 export component Island inherits Window {
@@ -304,6 +275,7 @@ export component Island inherits Window {
     in property <int> frame-ms: 16;
     in property <int> animation-ms: 210;
     callback configure-behavior(BehaviorOptions);
+    callback cycle-capsule;
     callback toggle;
     callback settings;
     callback assistant-settings;
@@ -332,28 +304,27 @@ export component Island inherits Window {
         TouchArea {
             width: surface.content-width; y: 0; height: root.expanded ? 52*root.unit : surface.compact-height;
             mouse-cursor: pointer;
-            clicked => { root.toggle(); }
-        }
-        bar := IslandBar {
-            visible: root.progress < 0.8 && root.notice == ""; opacity: max(0, 1 - root.progress * 1.7);
-            date-label: root.date-label;
-            task-count: root.task-count;
-            timer-text: root.timer-text; timing: root.timing;
-            summary: root.meeting-soon ? root.meeting-time + " · " + root.meeting-title
-                : root.media-playing ? root.media-title : "";
-            context-page: root.meeting-soon ? 9 : 1;
-            navigate(id) => {
-                if !root.expanded {root.toggle();}
-                if id == 7 && root.favorite == 7 {
-                    root.navigate(0);
-                } else if id != 0 && (id != 9 || root.meeting-time != "") {
-                    root.navigate(id);
+            clicked => {
+                if root.expanded {root.toggle();} else {root.cycle-capsule();}
+            }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                    root.settings();
                 }
             }
-            activity: root.activity; light: surface.light;
-            y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
-            accent: root.accent; assistant: root.assistant; motion: root.motion;
-            clock: root.clock; arabic: root.arabic; expanded: root.expanded;
+        }
+        bar := IslandBar {
+            visible: root.progress < 0.8 && root.notice == "";
+            opacity: max(0, 1 - root.progress * 1.7);
+            title: root.meeting-soon ? root.meeting-title :
+                root.media-playing ? root.media-title : root.arabic ? "مرقبة" : "Marqaba";
+            detail: root.meeting-soon ? root.meeting-detail :
+                root.media-playing ? root.media-artist : root.date-label + "  ·  " + root.clock;
+            state: root.media-playing && !root.meeting-soon ? 5 : 0;
+            width: surface.content-width; height: surface.compact-height; y: 0;
+            u: root.u; accent: root.accent; assistant: root.assistant;
+            motion: root.motion && !root.suspended && !root.expanded;
+            arabic: root.arabic; light: surface.light;
         }
         if root.progress > 0.8: Rectangle {
             opacity: clamp((root.progress - 0.8)*5,0,1);

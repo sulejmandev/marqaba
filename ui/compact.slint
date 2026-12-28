@@ -1,134 +1,61 @@
-import { ActivityView } from "activity.slint";
+import { CapsuleBot } from "bot.slint";
 
-enum Slot { timer, tasks, date, context, home }
-
+// One two-line status at a time. Only the bot animates.
 export component CompactBar inherits Rectangle {
     in property <length> u: 1px;
     in property <bool> arabic;
     in property <bool> light;
     in property <bool> motion;
-    in property <bool> has-assistant;
+    in property <bool> hide-bot;
     in property <color> accent;
-    in property <string> clock;
-    in property <string> date-label;
-    in property <string> summary;
-    in property <string> timer-text: "25:00";
-    in property <int> task-count;
-    in property <int> context-page;
-    in property <bool> timing;
-    in property <ActivityView> activity;
-    callback navigate(int);
-
-    out property <length> compact-width: (has-assistant ? 381 : 345) * u;
-    width: compact-width;
-    height: 54 * u;
-    background: transparent;
-
-    // Feed publishes the countdown itself as a progress activity.
-    private property <bool> selected-timer: timing && activity.count > 0
-        && activity.percent >= 0 && activity.title == timer-text;
-    private property <bool> inbox: activity.count > (selected-timer ? 1 : 0);
-    private property <string> inbox-label: arabic ? "الوارد" : "Inbox";
-    private property <string> headline: !inbox ? summary
-        : selected-timer ? inbox-label + "  " + (activity.count - 1)
-        : activity.title + (activity.count > 1 ? "  " + activity.position + "/" + activity.count : "");
-    private property <int> destination: inbox ? 2 : context-page;
-    private property <[Slot]> slots: inbox || summary != ""
-        ? [Slot.timer, Slot.context, Slot.home]
-        : [Slot.timer, Slot.tasks, Slot.date, Slot.home];
-
-    // Keep the companion on the physical left. Mirror only the usable strip.
-    private property <length> inset: (has-assistant ? 56 : 12) * u;
-    private property <length> span: self.width - inset - 12 * u;
-    private property <length> gap: 6 * u;
-    private property <length> extra: max(0px, span - 313 * u);
-    private property <length> timer-width: 78 * u + extra / 4;
-    private property <length> tasks-width: 52 * u + extra / 6;
-    private property <length> home-width: 70 * u + extra / 4;
-    private property <color> ink: light ? #171921 : #fafafd;
-    private property <color> muted: light ? #535865 : #b6bac6;
-    private property <color> highlight: light ? accent.mix(black, 76%) : accent.mix(white, 90%);
-
-    private property <string> calendar-icon: "M6 4H18Q21 4 21 7V18Q21 21 18 21H6Q3 21 3 18V7Q3 4 6 4Z M8 2V6 M16 2V6 M3 10H21 M8 15H11";
-    private property <string> context-icon: destination == 9 ? calendar-icon
-        : destination == 2 ? "M2 13L6 5H18L22 13V18Q22 20 20 20H4Q2 20 2 18Z M2 13H8L10 16H14L16 13H22"
-        : destination == 1 ? "M3 10V14 M7.5 6V18 M12 3V21 M16.5 8V16 M21 10V14"
-        : "M2 12H7L10 4L14 20L17 12H22";
-
-    for kind in root.slots: cell := Rectangle {
-        private property <bool> timer-slot: kind == Slot.timer;
-        private property <bool> home-slot: kind == Slot.home;
-        private property <bool> live: timer-slot && root.timing;
-        private property <int> target: timer-slot ? 10 : kind == Slot.tasks ? 7
-            : kind == Slot.date ? 9 : home-slot ? 0 : root.destination;
-        private property <int> progress: (timer-slot && root.selected-timer)
-            || (kind == Slot.context && root.inbox && !root.selected-timer) ? root.activity.percent : -1;
-        private property <length> start: timer-slot ? 0px : home-slot ? root.span - root.home-width
-            : root.timer-width + root.gap + (kind == Slot.date ? root.tasks-width + root.gap : 0px);
-        width: timer-slot ? root.timer-width : home-slot ? root.home-width : kind == Slot.tasks
-            ? root.tasks-width : max(0px, root.span - start - root.home-width - root.gap);
-        x: root.inset + (root.arabic ? root.span - start - self.width : start);
-        height: 34 * root.u;
-        border-radius: self.height / 2;
-        background: hit.pressed ? root.accent.with-alpha(0.26)
-            : hit.has-hover || live ? root.accent.with-alpha(0.15) : transparent;
-        animate background { duration: root.motion ? 110ms : 0ms; easing: ease-out; }
-
-        if !cell.home-slot: Rectangle {
-            x: (root.arabic ? -root.gap / 2 : parent.width + root.gap / 2) - self.width / 2;
-            width: root.u; height: 17 * root.u;
-            background: root.light ? #17192124 : #ffffff29;
+    in property <string> title;
+    in property <string> detail;
+    in property <int> state;
+    out property <length> compact-width: (hide-bot ? 194 : 243)*u;
+    private property <length> bot-size: min(45*u, self.height - 10*u);
+    private property <length> inset: hide-bot ? 21*u : (self.height - bot-size)/2 + bot-size + 12*u;
+    private property <bool> status-icon: state == 3 || state == 4 || state == 6;
+    private property <length> tail: status-icon ? 53*u : 21*u;
+    private property <color> tint: state == 6 ? (light ? #aa2126 : #ff817a)
+        : state == 4 ? (light ? #147251 : #68dfa5)
+        : state == 3 ? (light ? #a14800 : #ffb868)
+        : state == 2 ? (light ? accent.mix(black,58%) : accent.mix(white,78%))
+        : light ? #51545d : #b8b8c3;
+    accessible-role: text;
+    accessible-label: title + " " + detail;
+    if !root.hide-bot: CapsuleBot {
+        u: root.bot-size / 45;
+        x: root.arabic ? parent.width - self.width - (parent.height - self.height)/2 : (parent.height - self.height)/2;
+        light: root.light; motion: root.motion; state: root.state; accent: root.accent;
+    }
+    Rectangle {
+        x: root.arabic ? root.tail : root.inset;
+        width: max(0px, parent.width - root.inset - root.tail);
+        height: min(parent.height - 4*root.u, 41*root.u);
+        Text {
+            y: root.detail == "" ? (parent.height - self.height)/2 : 0px;
+            height: parent.height * 0.53; width: parent.width;
+            color: root.light ? #11121a : #fafafa; font-size: 15.5*root.u; font-weight: 630;
+            vertical-alignment: center; horizontal-alignment: root.arabic ? right : left;
+            text: root.title; overflow: elide;
         }
-        private property <length> icon-size: (home-slot ? 15 : 18) * root.u;
-        private property <length> offset: icon-size + 5 * root.u;
-        private property <bool> icon-left: home-slot == root.arabic;
-        Path {
-            x: cell.icon-left ? caption.x - cell.offset : caption.x + caption.width + 5 * root.u;
-            width: cell.icon-size; height: self.width;
-            viewbox-width: 24; viewbox-height: 24;
-            stroke-width: 1.7 * root.u; stroke-line-cap: round; stroke-line-join: round;
-            stroke: kind == Slot.context && root.inbox && root.activity.attention
-                ? (root.light ? #a14c00 : #ffc766)
-                : cell.timer-slot || cell.home-slot || kind == Slot.context || hit.has-hover
-                    || (kind == Slot.tasks && root.task-count > 0) ? root.highlight : root.muted;
-            commands: cell.timer-slot ? "M20.5 13.5A8.5 8.5 0 1 1 3.5 13.5A8.5 8.5 0 1 1 20.5 13.5Z M10 2H14 M12 2V5 M18 7.5L20.5 5 M12 13.5L15.5 10"
-                : kind == Slot.tasks ? "M2 7L4.5 9.5L9 4 M13 7H22 M2 16L4.5 18.5L9 13 M13 16H22"
-                : kind == Slot.date ? root.calendar-icon : cell.home-slot ? "M5 9L12 16L19 9" : root.context-icon;
-        }
-        caption := Text {
-            x: (parent.width - self.width + (cell.icon-left ? cell.offset : -cell.offset)) / 2;
-            width: min(self.preferred-width, max(0px, parent.width - cell.offset
-                - (kind == Slot.tasks || cell.home-slot ? 0 : 4) * root.u));
-            height: parent.height;
-            text: cell.timer-slot ? root.timer-text : cell.home-slot ? root.clock
-                : kind == Slot.date ? root.date-label : kind == Slot.context ? root.headline
-                : root.task-count > 99 ? "99+" : "" + root.task-count;
-            color: kind == Slot.date ? root.muted : root.ink;
-            font-size: (cell.home-slot ? 16 : cell.timer-slot ? 15 : 14) * root.u;
-            font-weight: 600; vertical-alignment: center;
-            horizontal-alignment: root.arabic ? right : left;
+        Text {
+            y: parent.height*0.53; width: parent.width; height: parent.height*0.47;
+            font-size: 13*root.u; color: root.tint; text: root.detail;
+            vertical-alignment: center; horizontal-alignment: root.arabic ? right : left;
             overflow: elide;
         }
-        if cell.progress >= 0: Rectangle {
-            width: max(0px, parent.width - 24 * root.u);
-            height: 2 * root.u; y: 29 * root.u;
-            border-radius: root.u;
-            background: root.ink.with-alpha(0.13);
-            Rectangle {
-                x: root.arabic ? parent.width - self.width : 0px;
-                width: parent.width * clamp(cell.progress, 0, 100) / 100;
-                height: parent.height; border-radius: root.u;
-                background: root.highlight;
-            }
-        }
-        hit := TouchArea {
-            mouse-cursor: pointer;
-            accessible-role: button;
-            accessible-label: cell.timer-slot ? (root.arabic ? "المؤقت " : "Timer ") + root.timer-text
-                : kind == Slot.tasks ? (root.arabic ? "المهام " : "Tasks ") + root.task-count
-                : kind == Slot.date ? (root.arabic ? "التقويم " : "Calendar ") + root.date-label
-                : cell.home-slot ? (root.arabic ? "الرئيسية " : "Home ") + root.clock : root.headline;
-            clicked => { root.navigate(cell.target); }
+    }
+    if root.status-icon: Rectangle {
+        x: root.arabic ? 16*root.u : parent.width - self.width - 16*root.u;
+        width: 27*root.u; height: self.width; border-radius: self.width/2;
+        background: root.tint.with-alpha(0.12);
+        Path {
+            width: 18*root.u; height: self.width; stroke: root.tint;
+            viewbox-height: 24; viewbox-width: 24;
+            stroke-width: 2.1*root.u; stroke-line-cap: round; stroke-line-join: round;
+            commands: root.state == 3 ? "M12 5V13 M12 18V18.1" :
+                root.state == 4 ? "M4 12L10 18L20 6" : "M5 5L19 19 M5 19L19 5";
         }
     }
 }

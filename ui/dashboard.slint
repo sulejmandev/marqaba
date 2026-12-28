@@ -450,7 +450,7 @@ export component Dashboard inherits Window {
                         background: root.light-preview ? #00000009 : #ffffff08;
                     }
                     surface := IslandSurface {
-                        u: min(root.size-pct / 100 * 0.92px, (parent.width - 32px) / (405 * root.appearance.width-pct / 100));
+                        u: min(root.size-pct / 100 * 0.92px, (parent.width - 32px) / (267 * root.appearance.width-pct / 100));
                         notch: root.notch; alpha: 1 - root.transparency / 100;
                         appearance: root.appearance; base-width: island-bar.compact-width;
                         y: root.notch ? 0px : min(parent.height - self.height, root.gap * 0.92px);
@@ -459,7 +459,9 @@ export component Dashboard inherits Window {
                         island-bar := IslandBar {
                             width: surface.content-width; u: surface.u; light: surface.light;
                             assistant: root.assistant; motion: root.motion && root.performance != 0;
-                            accent: root.accent; clock: root.clock; arabic: root.arabic;
+                            height: surface.compact-height; accent: root.accent; arabic: root.arabic;
+                            title: root.arabic ? "مرقبة" : "Marqaba";
+                            detail: root.clock;
                         }
                     }
                 }

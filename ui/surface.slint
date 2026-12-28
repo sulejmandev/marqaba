@@ -26,7 +26,7 @@ export component IslandSurface inherits Rectangle {
     in property <length> base-width: 226 * u;
     in property <float> progress;
     out property <length> compact-width: base-width * appearance.width-pct / 100;
-    out property <length> compact-height: 54 * u * appearance.height-pct / 100;
+    out property <length> compact-height: 61 * u * appearance.height-pct / 100;
     in property <length> max-body-width: 4096px;
     // The toolbar, cards and controls scale together, independently of the resting pill.
     in property <length> menu-unit: 1.5px;
@@ -37,11 +37,11 @@ export component IslandSurface inherits Rectangle {
     out property <length> body-height: compact-height + (300 * unit - compact-height) * progress;
     out property <length> content-width: self.width - 2 * shoulder;
     out property <length> shoulder: notch ? 12 * u : 0px;
-    private property <length> compact-radius: notch ? 18 * u : min(26 * u, compact-height / 2);
+    private property <length> compact-radius: notch ? 18 * u : compact-height / 2;
     out property <length> radius: (compact-radius + (26 * unit - compact-radius) * progress) * appearance.roundness / 100;
     out property <bool> light: appearance.material == Material.light;
     private property <bool> glass: appearance.material == Material.glass;
-    private property <color> tint: light ? #f8f9fc : glass ? #263142 : progress > 0.8 ? #020203 : #111119;
+    private property <color> tint: light ? #f8f9fc : glass ? #263142 : progress > 0.8 ? #020203 : #040405;
     private property <color> base: tint.with-alpha(alpha + (1 - alpha) * progress * 0.8);
     private property <color> rim: highlight ? accent : glass ? #ffffff44 : transparent;
     private property <length> rim-width: highlight ? 2px : glass ? 1px : 0px;
