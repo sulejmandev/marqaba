@@ -287,7 +287,10 @@ impl Desktop {
         }
         self.update_visibility();
         let time = crate::clock();
-        let context = if !self.paused && self.hosts.iter().any(|host| !host.hidden) {
+        let context = if self.settings.widgets.adaptive
+            && !self.paused
+            && self.hosts.iter().any(|host| !host.hidden)
+        {
             crate::context::foreground(&self.settings.visibility, self.panel.pid())
         } else {
             None

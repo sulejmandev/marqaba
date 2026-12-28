@@ -12,6 +12,7 @@ export component TaskCard inherits Rectangle {
     in property <length> u: 1px;
     in property <string> error;
     callback add(string);
+    callback editing;
     callback toggle(int);
     callback remove(int);
 
@@ -190,6 +191,7 @@ export component TaskCard inherits Rectangle {
             horizontal-alignment: root.arabic ? right : left; vertical-alignment: center;
         }
         input := TextInput {
+            changed has-focus => { if self.has-focus {root.editing();} }
             x: (root.arabic ? 11 : 35) * root.u;
             width: parent.width - 46 * root.u; height: parent.height;
             single-line: true; color: root.ink; font-size: 13 * root.u;

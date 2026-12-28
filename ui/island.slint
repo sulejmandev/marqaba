@@ -175,7 +175,7 @@ export component Island inherits Window {
     in property <bool> arabic: true;
     in property <bool> expanded;
     changed expanded => {
-        if !root.expanded { root.page = 0; }
+        if !root.expanded { root.page = 0; root.manual-home = false; }
     }
     in property <Assistant> assistant;
     in property <bool> motion;
@@ -228,8 +228,20 @@ export component Island inherits Window {
     Timer { running: root.developer-visible; interval: 4s; triggered => {root.refresh-developer();} }
     in property <WidgetOptions> widgets;
     in property <int> foreground;
+    private property <bool> manual-home;
+    private property <bool> adaptive: widgets.adaptive && !manual-home;
+    pure function supports(id: int) -> bool {
+        let ids = root.widgets.primary;
+        return (ids.length > 0 && ids[0] == id) || (ids.length > 1 && ids[1] == id)
+            || (ids.length > 2 && ids[2] == id) || (ids.length > 3 && ids[3] == id)
+            || (ids.length > 4 && ids[4] == id);
+    }
     private property <int> favorite: widgets.primary.length > 0 ? widgets.primary[0] : 7;
-    private property <int> content: page == 0 ? favorite : page;
+    private property <int> primary: !adaptive ? favorite :
+        foreground == 16 && supports(16) ? 16 :
+        media-playing && supports(1) ? 1 :
+        foreground == 14 && supports(14) ? 14 : favorite;
+    private property <int> content: page == 0 ? primary : page;
     in property <int> cpu-pct: -1;
     in property <int> ram-pct: -1;
     callback refresh-system;
@@ -237,7 +249,7 @@ export component Island inherits Window {
     changed system-visible => { if root.system-visible {root.refresh-system();} }
     Timer { running: root.system-visible; interval: 2s; triggered => {root.refresh-system();} }
     in property <bool> suspended;
-    private property <bool> player-visible: expanded && !suspended && (page == 1 || (page == 0 && favorite == 1)) && !hovering-file;
+    private property <bool> player-visible: expanded && !suspended && (page == 1 || (page == 0 && (favorite == 1 || (adaptive && supports(1))))) && !hovering-file;
     out property <bool> power-visible: expanded && !suspended && !hovering-file && (page == 15 || (page == 0 &&
         ((widgets.cards.length > 0 && widgets.cards[0] == 15)
         || (widgets.cards.length > 1 && widgets.cards[1] == 15))));
@@ -271,6 +283,8 @@ export component Island inherits Window {
         else if id == 8 {root.assistant-settings();}
         else if id == 12 { root.pinned = !root.pinned; root.pin(root.pinned); }
         else {
+            // An explicit tab selection wins until the next expansion.
+            root.manual-home = id == 0 || id == root.page;
             root.page = id == root.page ? 0 : id;
         }
     }
@@ -326,7 +340,11 @@ export component Island inherits Window {
             context-page: 9;
             navigate(id) => {
                 if !root.expanded {root.toggle();}
-                if id != 0 {root.navigate(id);}
+                if id == 7 && root.favorite == 7 {
+                    root.navigate(0);
+                } else if id != 0 && (id != 9 || root.meeting-time != "") {
+                    root.navigate(id);
+                }
             }
             activity: root.activity; light: surface.light;
             y: (surface.compact-height - self.height)/2; width: surface.content-width; u: root.u;
@@ -430,7 +448,11 @@ export component Island inherits Window {
                     available: root.media-available; playing: root.media-playing;
                     track: root.media-title; artist: root.media-artist; artwork: root.media-art;
                     seconds: root.media-seconds; duration-seconds: root.media-duration;
-                    transport(id) => {root.media-command(id);}
+                    transport(id) => {
+                        // Pausing playback must not replace the controls under the pointer.
+                        if root.page == 0 {root.page = 1;}
+                        root.media-command(id);
+                    }
                     open-audio => {root.navigate(17);}
                 }
                 if root.page == 9 && !root.hovering-file: Agenda {
@@ -444,6 +466,7 @@ export component Island inherits Window {
                 }
                 if root.content == 7 && !root.hovering-file: TaskCard {
                     x: pane.primary-x; width: pane.primary-width; height: parent.height;
+                    editing => {root.manual-home = true;}
                     light: surface.light; accent: root.accent; arabic: root.arabic; u: root.unit;
                     tasks: root.daily-tasks; remaining: root.task-count; error: root.task-error;
                     add(title) => {root.task-add(title);}
@@ -453,7 +476,7 @@ export component Island inherits Window {
                 if root.content == 16 && !root.hovering-file: SystemCard {
                     x: pane.primary-x; width: pane.primary-width; height: parent.height;
                     arabic: root.arabic; light: surface.light; accent: root.accent;
-                    u: root.unit; cpu-pct: root.cpu-pct; ram-pct: root.ram-pct; gaming: root.foreground == 16;
+                    u: root.unit; cpu-pct: root.cpu-pct; ram-pct: root.ram-pct; gaming: root.widgets.adaptive && root.foreground == 16;
                 }
                 if root.content == 14 && !root.hovering-file: DeveloperCard {
                     x: pane.primary-x; width: pane.primary-width; height: parent.height;

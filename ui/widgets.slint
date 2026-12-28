@@ -362,6 +362,26 @@ export component WidgetSettings inherits Rectangle {
     Rectangle {
         x: root.leading; y: cards.y + cards.height; width: root.column; height: 2 * root.step;
         Rectangle { y: 0; height: 1px; background: #333; }
+        Caption {
+            x: root.arabic ? 132px : 0; width: parent.width - 132px;
+            height: 21px; y: (parent.height - self.height) / 2 - 9px;
+            text: adaptive.label; arabic: root.arabic; font-weight: 600;
+        }
+        Caption {
+            x: root.arabic ? 132px : 0; width: parent.width - 132px;
+            height: 19px; y: (parent.height - self.height) / 2 + 10px;
+            text: root.arabic ? "حسب النشاط الحالي" : "Based on current activity";
+            arabic: root.arabic; color: #aaa; font-size: 12px;
+        }
+        adaptive := Switch {
+            x: root.arabic ? 85px : parent.width - 125px; height: 34px;
+            arabic: root.arabic; accent: root.accent; checked: root.options.adaptive;
+            label: root.arabic ? "تبديل تلقائي" : "Auto-switch";
+            toggle => {
+                root.change({ primary: root.options.primary, cards: root.options.cards,
+                    shortcuts: root.options.shortcuts, adaptive: !root.options.adaptive });
+            }
+        }
         Rectangle {
             x: root.arabic ? 0 : parent.width - self.width; width: 74px; height: 30px;
             border-radius: 6px; border-width: 1px; border-color: #414141;
