@@ -74,6 +74,7 @@ fn configure(ui: &Island, settings: &Settings) {
     ui.set_appearance(appearance);
     ui.set_frame_ms(settings.performance.frame_ms());
     ui.set_u(settings.size as f32 / 100.0);
+    ui.set_menu_unit(settings.menu_size as f32 / 100.0);
     ui.set_alpha(1.0 - settings.transparency as f32 / 100.0);
     ui.set_arabic(settings.arabic);
     agenda::refresh(ui);

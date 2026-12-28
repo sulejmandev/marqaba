@@ -22,7 +22,11 @@ fn update_geometry(ui: &Island, force: bool) {
         // Use the same logical-to-physical conversion as the rendered content.
         // The monitor's native DPI can differ from Slint's effective scale.
         let scale = ui.window().scale_factor();
+        let top_offset = if ui.get_notch() { 0 } else { ui.get_gap() };
         if let Some(screen) = &monitor {
+            ui.set_max_body_height(
+                (screen.size().height as f32 / scale - top_offset as f32 - 2.0).max(1.0),
+            );
             ui.set_max_body_width(
                 (screen.size().width as f32 / scale - 2.0 * ui.get_shoulder() - 2.0).max(1.0),
             );
@@ -37,7 +41,6 @@ fn update_geometry(ui: &Island, force: bool) {
             let origin = m.position();
             let space = (m.size().width as i32 - width as i32).max(0);
             let inset = ((16.0 * scale).round() as i32 - outline.shoulder).max(0);
-            let top_offset = if ui.get_notch() { 0 } else { ui.get_gap() };
             let dx = match ui.get_position_index() {
                 0 => inset.min(space),
                 2 => (space - inset).max(0),

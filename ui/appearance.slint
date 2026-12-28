@@ -53,6 +53,7 @@ export component AppearanceSettings inherits Rectangle {
     in-out property <string> hex;
     in-out property <bool> notch;
     in-out property <int> size-pct: 100;
+    in-out property <int> menu-size: 150;
     in-out property <int> transparency: 8;
     in-out property <SurfaceStyle> appearance;
     callback updated;
@@ -63,10 +64,10 @@ export component AppearanceSettings inherits Rectangle {
     private property <length> column: (self.width - gutter) / 2;
     private property <length> first: arabic ? column + gutter : 0px;
     private property <length> second: arabic ? 0px : column + gutter;
-    private property <length> step: self.height / 5;
+    private property <length> step: self.height / 6;
     height: 240px;
     background: transparent;
-    for i in 5: Rectangle {
+    for i in 6: Rectangle {
         x: 0; y: (i + 1) * root.step - 1px;
         width: parent.width; height: 1px;
         background: #292929;
@@ -130,12 +131,19 @@ export component AppearanceSettings inherits Rectangle {
     PercentField {
         x: root.first; y: 2 * root.step; width: root.column; height: root.step;
         arabic: root.arabic; accent: root.accent;
-        label: root.arabic ? "المقياس" : "Scale";
+        label: root.arabic ? "المصغّرة" : "Compact";
         low: 80; high: 125; value <=> root.size-pct;
         updated => { root.updated(); }
     }
     PercentField {
         x: root.second; y: 2 * root.step; width: root.column; height: root.step;
+        arabic: root.arabic; accent: root.accent;
+        label: root.arabic ? "حجم القائمة" : "Menu size";
+        low: 100; high: 200; value <=> root.menu-size;
+        updated => { root.updated(); }
+    }
+    PercentField {
+        x: 0; y: 5 * root.step; width: parent.width; height: root.step;
         arabic: root.arabic; accent: root.accent;
         label: root.arabic ? "الشفافية" : "Transparency";
         low: 0; high: 60; value <=> root.transparency;

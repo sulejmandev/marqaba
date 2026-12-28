@@ -17,6 +17,7 @@ pub struct Settings {
     pub appearance: crate::appearance::Appearance,
     pub behavior: crate::behavior::Behavior,
     pub size: i32,
+    pub menu_size: i32,
     pub transparency: i32,
     pub gap: i32,
     pub notch: bool,
@@ -41,6 +42,7 @@ impl Default for Settings {
             appearance: Default::default(),
             behavior: Default::default(),
             size: 100,
+            menu_size: 150,
             transparency: 8,
             gap: 12,
             notch: false,
@@ -75,6 +77,7 @@ impl Settings {
         value.behavior = value.behavior.normalized();
         value.appearance.normalize();
         value.size = value.size.clamp(80, 125);
+        value.menu_size = value.menu_size.clamp(100, 200);
         value.transparency = value.transparency.clamp(0, 60);
         value.position = value.position.clamp(0, 2);
         value.gap = value.gap.clamp(0, 72);
@@ -97,6 +100,17 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_scale_is_independent_and_bounded() {
+        let legacy = Settings::parse(br#"{"size":91}"#).unwrap();
+        assert_eq!((legacy.size, legacy.menu_size), (91, 150));
+        for (requested, expected) in [(0, 100), (175, 175), (300, 200)] {
+            let json = serde_json::json!({"size":80, "menu_size":requested});
+            let parsed = Settings::parse(&serde_json::to_vec(&json).unwrap()).unwrap();
+            assert_eq!((parsed.size, parsed.menu_size), (80, expected));
+        }
+    }
 
     #[test]
     fn only_valid_legacy_settings_are_eligible_for_migration() {

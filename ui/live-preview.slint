@@ -60,6 +60,7 @@ export component LivePreview inherits Rectangle {
         cards: [0, 1], actions: [0, 1, 2],
     };
     in property <int> size-pct: 100;
+    in property <int> menu-size: 150;
     in property <int> transparency: 8;
     in property <bool> notch;
     in property <bool> motion;
@@ -109,12 +110,14 @@ export component LivePreview inherits Rectangle {
 
         // Scale the whole scene, including the edge insets, only when needed.
         private property <length> native-u: root.size-pct / 100 * 1px;
+        private property <length> menu-u: root.menu-size / 100 * 1px;
         private property <length> offset: root.notch ? 0px : root.gap * 1px;
         private property <float> fit: !root.expanded ? 1 : min(1,
-            self.width / (640 * native-u * root.appearance.width-pct / 100 + 32px),
-            (self.height - 12px) / (219 * native-u + offset));
+            self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
+            (self.height - 12px) / (219 * menu-u + offset));
         surface := IslandSurface {
             u: stage.native-u * stage.fit;
+            menu-unit: stage.menu-u * stage.fit;
             notch: root.notch; appearance: root.appearance;
             accent: root.accent; alpha: 1 - root.transparency / 100;
             base-width: bar.compact-width; progress: root.expanded ? 1 : 0;
@@ -182,8 +185,8 @@ export component LivePreview inherits Rectangle {
     }
 
     Label {
-        x: root.arabic ? 170px : 0; y: stage.y + stage.height + 10px;
-        width: parent.width - 170px; height: 22px;
+        x: root.arabic ? 245px : 0; y: stage.y + stage.height + 10px;
+        width: parent.width - 245px; height: 22px;
         arabic: root.arabic; font-weight: 600;
         text: root.mode == 0 ? (root.arabic ? "الجزيرة بلا نشاط" : "No active tasks")
             : root.mode == 1 ? (root.arabic ? "عدّ تنازلي للمؤقت" : "Timer countdown")
@@ -192,9 +195,10 @@ export component LivePreview inherits Rectangle {
     }
     Label {
         x: root.arabic ? 0 : parent.width - self.width; y: stage.y + stage.height + 10px;
-        width: 165px; height: 22px; arabic: !root.arabic;
+        width: 240px; height: 22px; arabic: !root.arabic;
         font-size: 12px; color: #b6b6b6;
-        text: round(surface.width / (stage.fit * 1px)) + " × " +
+        text: (root.expanded ? (root.arabic ? "المقاس المطلوب  " : "Requested  ") : "") +
+            round(surface.width / (stage.fit * 1px)) + " × " +
             round(surface.height / (stage.fit * 1px)) + " px" +
             (stage.fit < 1 ? "   ·   " + round(stage.fit * 100) + "%" : "");
     }

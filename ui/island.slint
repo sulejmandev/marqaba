@@ -229,6 +229,8 @@ export component Island inherits Window {
         triggered => { root.refresh-power(); }
     }
     in property <IslandLayoutView> island-layout;
+    in property <length> menu-unit: 1.5px;
+    in property <length> max-body-height: 4096px;
     in property <length> max-body-width: 4096px;
     private property <length> unit: surface.unit;
     in-out property <int> page;
@@ -277,7 +279,9 @@ export component Island inherits Window {
         notch: root.notch; u: root.u; alpha: root.alpha;
         appearance: root.appearance; progress: root.progress; base-width: bar.compact-width;
         highlight: root.hovering-file; accent: root.accent;
+        menu-unit: root.menu-unit;
         max-body-width: root.max-body-width;
+        max-body-height: root.max-body-height;
         bar := IslandBar {
             visible: root.progress < 0.8 && root.notice == ""; opacity: max(0, 1 - root.progress * 1.7);
             activity: root.activity; light: surface.light;
@@ -557,13 +561,14 @@ export component Island inherits Window {
             }
         }
         if root.notice != "": Rectangle {
-            width: (root.expanded ? 109 : 165)*root.unit;
-            height: 28*root.unit; border-radius: self.height/2;
+            private property <length> notice-unit: root.expanded ? root.unit : root.u;
+            width: (root.expanded ? 109 : 165)*self.notice-unit;
+            height: 28*self.notice-unit; border-radius: self.height/2;
             y: root.expanded ? 7*root.unit : (surface.compact-height - self.height)/2;
             background: surface.light ? #fff : #19191b;
             border-color: root.accent.with-alpha(0.55); border-width: 1px;
             Text {
-                text: root.notice; font-size: 12*root.unit; font-weight: 600;
+                text: root.notice; font-size: 12*parent.notice-unit; font-weight: 600;
                 color: surface.light ? #19191b : #fff;
                 vertical-alignment: center; horizontal-alignment: center;
             }

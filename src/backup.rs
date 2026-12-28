@@ -130,9 +130,15 @@ fn decode(bytes: &[u8]) -> io::Result<Settings> {
     if !raw.is_object() {
         return Err(invalid_data("Expected a preferences backup object"));
     }
-    let backup: Backup<Value> = serde_json::from_value(raw).map_err(invalid_data)?;
+    let mut backup: Backup<Value> = serde_json::from_value(raw).map_err(invalid_data)?;
     if backup.format != FORMAT || backup.version != VERSION {
         return Err(invalid_data("Unsupported preferences backup"));
+    }
+    // Early v1 exports used only the collapsed island scale.
+    if let Some(fields) = backup.settings.as_object_mut() {
+        fields
+            .entry("menu_size")
+            .or_insert_with(|| Value::from(Settings::default().menu_size));
     }
     // Check the original JSON against the normalized output to catch ignored
     // fields, missing fields, fallback enums and clamping without a field list.
@@ -288,6 +294,13 @@ mod tests {
         let layout = serde_json::to_string(&Layout::default()).unwrap();
         let duplicate_id = format!(r#""profiles": {{"a":{layout},"a":{layout}}}"#);
         file.reject(text.replace(r#""profiles": {}"#, &duplicate_id).as_bytes());
+        let mut legacy = original.clone();
+        legacy["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("menu_size");
+        let restored = decode(&serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert_eq!(restored.menu_size, 150);
         let mut missing = original.clone();
         missing["settings"]
             .as_object_mut()
@@ -315,6 +328,7 @@ mod tests {
         let original: Value = serde_json::from_slice(&fs::read(&file.0).unwrap()).unwrap();
         for (path, value) in [
             ("/size", json!(126)),
+            ("/menu_size", json!(201)),
             ("/motion", json!(0)),
             ("/accent", json!(0x1000000)),
             ("/monitor", json!(i32::MAX)),

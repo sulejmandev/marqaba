@@ -59,8 +59,8 @@ fn catalog() -> Vec<Entry> {
             "مظهر الجزيرة",
             "Shape, accent, blur, size and transparency",
             "الشكل ولون التمييز والتمويه والحجم والشفافية",
-            "color colour hex material glass light dark background backdrop scale width height roundness radius inner shadow opacity floating notch \
-             island settings إعدادات الجزيرة المظهر الألوان زجاجية فاتحة داكنة الخلفية المقياس العرض الارتفاع الاستدارة ظل داخلي عائمة ملتصقة",
+            "color colour hex material glass light dark background backdrop scale menu size compact expanded width height roundness radius inner shadow opacity floating notch \
+             island settings إعدادات الجزيرة المظهر الألوان زجاجية فاتحة داكنة الخلفية المقياس حجم القائمة المصغّرة الموسّعة العرض الارتفاع الاستدارة ظل داخلي عائمة ملتصقة",
         ),
         entry(
             "placement",
@@ -306,6 +306,10 @@ mod tests {
             ("تشغيل تلقائي", "settings"),
             ("الإعدادات", "settings"),
             ("blur   الشفافيه", "island"),
+            ("menu size", "island"),
+            ("compact", "island"),
+            ("حجم القائمة", "island"),
+            ("المصغّرة", "island"),
             ("monitor", "displays"),
             ("مؤقت SOUND", "notifications"),
             ("JSON استيراد", "backup"),

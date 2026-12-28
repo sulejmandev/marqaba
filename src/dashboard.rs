@@ -87,6 +87,7 @@ fn populate(ui: &Dashboard, value: &Settings) {
     ui.set_appearance((&value.appearance).into());
     ui.set_arabic(value.arabic);
     ui.set_size_pct(value.size);
+    ui.set_menu_size(value.menu_size);
     ui.set_transparency(value.transparency);
     ui.set_position_index(value.position);
     ui.set_gap(value.gap);
@@ -159,6 +160,7 @@ impl Editor {
         } else {
             layout.apply(settings);
         }
+        settings.menu_size = ui.get_menu_size();
         settings.displays.mode = ui.get_display_mode().into();
         settings.notifications = ui.get_notifications().into();
         settings.themes = ui.get_themes().into();

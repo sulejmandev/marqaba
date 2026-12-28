@@ -84,6 +84,7 @@ export component Dashboard inherits Window {
     in-out property <Assistant> assistant;
     in-out property <bool> motion;
     in-out property <int> size-pct: 100;
+    in-out property <int> menu-size: 150;
     in-out property <int> transparency: 8;
     in-out property <int> gap: 12;
     in-out property <bool> notch;
@@ -203,7 +204,7 @@ export component Dashboard inherits Window {
                 x: 0; y: 0; width: rows.width; height: rows.appearance-height;
                 arabic: root.arabic; accent: root.accent; valid: root.valid;
                 hex <=> root.hex; notch <=> root.notch;
-                size-pct <=> root.size-pct; transparency <=> root.transparency;
+                size-pct <=> root.size-pct; menu-size <=> root.menu-size; transparency <=> root.transparency;
                 appearance <=> root.appearance;
                 updated => { root.updated(); }
                 edit-color(value) => { root.edit-color(value); }
@@ -328,7 +329,7 @@ export component Dashboard inherits Window {
                 width: rows.width; height: rows.height;
                 arabic: root.arabic; accent: root.accent; assistant: root.assistant;
                 appearance: root.appearance; island-layout: root.island-layout; clock: root.clock;
-                size-pct: root.size-pct; transparency: root.transparency; notch: root.notch;
+                size-pct: root.size-pct; menu-size: root.menu-size; transparency: root.transparency; notch: root.notch;
                 motion: root.motion && root.performance != 0; position-index: root.position-index; gap: root.gap;
             }
             if root.page == Page.themes: ThemeSettings {
