@@ -4,6 +4,7 @@ export component CapsuleBot inherits Rectangle {
     in property <bool> motion;
     in property <bool> light;
     in property <int> state;
+    in property <bool> pressed;
 
     width: 45 * u;
     height: 45 * u;
@@ -33,7 +34,7 @@ export component CapsuleBot inherits Rectangle {
     changed state => { if root.motion { root.alternate = !root.alternate; } }
     private property <float> phase: alternate ? 1 : 0;
     animate phase { duration: root.motion ? 170ms : 0ms; easing: linear; }
-    private property <float> openness: motion ? min(1, Math.abs(phase * 2 - 1) * 1.3) : 1;
+    private property <float> openness: !motion ? 1 : pressed ? 0.12 : min(1, Math.abs(phase * 2 - 1) * 1.3);
 
     private property <float> gaze: thinking ? (motion && glance ? -1.6 : 1.6)
         : working ? (motion && glance ? -1 : 1) : approval ? -1 : 0;

@@ -306,7 +306,7 @@ export component Island inherits Window {
         menu-unit: root.menu-unit;
         max-body-width: root.max-body-width;
         max-body-height: root.max-body-height;
-        TouchArea {
+        capsule-hit := TouchArea {
             width: surface.content-width; y: 0; height: root.expanded ? 52*root.unit : surface.compact-height;
             mouse-cursor: pointer;
             clicked => {
@@ -321,6 +321,7 @@ export component Island inherits Window {
         bar := IslandBar {
             visible: root.progress < 0.8 && root.notice == "";
             opacity: max(0, 1 - root.progress * 1.7);
+            pressed: capsule-hit.pressed;
             title: root.capsule-title; detail: root.capsule-detail; state: root.capsule-state;
             width: surface.content-width; height: surface.compact-height; y: 0;
             u: root.u; accent: root.accent; assistant: root.assistant;

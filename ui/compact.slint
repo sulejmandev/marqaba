@@ -7,6 +7,7 @@ export component CompactBar inherits Rectangle {
     in property <bool> light;
     in property <bool> motion;
     in property <bool> hide-bot;
+    in property <bool> pressed;
     in property <color> accent;
     in property <string> title;
     in property <string> detail;
@@ -26,7 +27,7 @@ export component CompactBar inherits Rectangle {
     if !root.hide-bot: CapsuleBot {
         u: root.bot-size / 45;
         x: root.arabic ? parent.width - self.width - (parent.height - self.height)/2 : (parent.height - self.height)/2;
-        light: root.light; motion: root.motion; state: root.state; accent: root.accent;
+        light: root.light; motion: root.motion; pressed: root.pressed; state: root.state; accent: root.accent;
     }
     Rectangle {
         x: root.arabic ? root.tail : root.inset;
