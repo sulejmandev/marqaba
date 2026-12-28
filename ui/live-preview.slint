@@ -86,6 +86,10 @@ export component LivePreview inherits Rectangle {
     in property <int> gap: 12;
 
     private property <int> mode: 1;
+    private property <int> sample: 1;
+    private property <[string]> samples: root.arabic
+        ? ["جاهز", "يفكّر", "قيد التنفيذ", "بانتظار الموافقة", "اكتمل", "الموسيقى", "تعذّر التنفيذ"]
+        : ["Ready","Thinking","Working","Needs approval","Completed","Music","Failed"];
     private property <bool> light-backdrop;
     private property <bool> expanded: mode >= 2;
     private property <bool> dropping: mode == 3;
@@ -125,6 +129,13 @@ export component LivePreview inherits Rectangle {
         private property <float> fit: !root.expanded ? min(1,self.width / (243 * native-u * root.appearance.width-pct / 100 + 32px)) : min(1,
             self.width / (640 * menu-u * root.appearance.width-pct / 100 + 32px),
             (self.height - 12px) / (300 * menu-u + offset));
+        if root.mode == 1: Choice {
+            width: min(parent.width - 32px, 580px); y: parent.height - 58px;
+            options: root.arabic ? ["جاهز","يفكّر","يعمل","موافقة","اكتمل","موسيقى","خطأ"] :
+                ["Ready","Thinking","Working","Approval","Done","Music","Error"];
+            selected: root.sample;
+            choose(i) => {root.sample = i;}
+        }
         surface := IslandSurface {
             u: stage.native-u * stage.fit;
             menu-unit: stage.menu-u * stage.fit;
@@ -143,9 +154,13 @@ export component LivePreview inherits Rectangle {
                 width: surface.content-width; u: surface.u; light: surface.light;
                 assistant: root.assistant; motion: root.motion && !root.expanded;
                 height: surface.compact-height; accent: root.accent; arabic: root.arabic;
-                title: root.mode == 1 ? "Codex" : root.arabic ? "مرقبة" : "Marqaba";
-                detail: root.mode == 1 ? (root.arabic ? "يفكّر" : "Thinking") : root.clock;
-                state: root.mode == 1 ? 1 : 0;
+                title: root.mode == 1 ? (root.sample == 5 ? "Afterglow" : "Codex") : root.arabic ? "مرقبة" : "Marqaba";
+                detail: root.mode == 1 ? (root.sample == 5 ? "Nora Vale" : root.samples[root.sample]) : root.clock;
+                state: root.mode == 1 ? root.sample : 0;
+                if root.mode == 1: TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {root.sample = mod(root.sample + 1,root.samples.length);}
+                }
             }
             if root.expanded: Rectangle {
                 width: surface.content-width; height: surface.body-height;
@@ -202,7 +217,7 @@ export component LivePreview inherits Rectangle {
         width: parent.width - 245px; height: 22px;
         arabic: root.arabic; font-weight: 600;
         text: root.mode == 0 ? (root.arabic ? "الجزيرة بلا نشاط" : "No active tasks")
-            : root.mode == 1 ? (root.arabic ? "نشاط الوكيل" : "Agent activity")
+            : root.mode == 1 ? (root.arabic ? "اضغط على الكبسولة لتجربة الحالات" : "Click the capsule to try each state")
             : root.dropping ? (root.arabic ? "عند سحب ملف فوق الجزيرة" : "Dragging a file over the island")
             : (root.arabic ? "الرئيسية بالترتيب الذي اخترته" : "Home with your current layout");
     }
@@ -218,7 +233,7 @@ export component LivePreview inherits Rectangle {
     Label {
         x: 0; y: stage.y + stage.height + 34px; width: parent.width; height: 21px;
         arabic: root.arabic; font-size: 13px; color: #ababab;
-        text: root.arabic ? "بيانات توضيحية فقط. لا تعمل الأزرار ولا تُستقبل الملفات في المعاينة."
-            : "Sample data only. Island controls and file drops are disabled in this preview.";
+        text: root.arabic ? "بيانات توضيحية فقط. لا تتغيّر حالة التطبيقات ولا تُستقبل الملفات هنا."
+            : "Sample data only. Previewing these states does not control any apps or accept files.";
     }
 }
